@@ -1,0 +1,7 @@
+*.log
+*.bak
+*backup*.tar.gz
+config_orig.xml
+mtd*.bin
+.DS_Store
+__pycache__/

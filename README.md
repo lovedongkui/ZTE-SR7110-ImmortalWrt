@@ -1,0 +1,76 @@
+# ZTE ZXSLC SR7110（晴天 BE5100 Pro+）ImmortalWrt 适配
+
+基于上游 [fxfall/ZWRT](https://github.com/fxfall/ZWRT)（ImmortalWrt 25.12 + Linux 7.3.8）完成的中兴 **ZXSLC SR7110（晴天 BE5100 Pro+，板型 `E3710P` / `product_vid=4`）** 开源内核与固件适配。
+
+## 硬件规格与适配状态
+
+| 项目 | 硬件规格 | 适配状态 |
+|---|---|---|
+| SoC | ZTE ZX279133（双核 Cortex-A53 @ 1.0 GHz） | ✅ 正常 |
+| 内存 / 闪存 | 512 MiB DDR3 / 128 MiB Foresee SPI-NAND（双系统槽位） | ✅ 正常 |
+| 2.5G WAN | `XMAC1` (`hw_port=6`) + `pon_serdes` + `xpcs1` + `ZX279051 @ mdio1:01` | ✅ 2.5G / 1G / PPPoE 双栈实测通过 |
+| 2.5G LAN1 | `XMAC0` (`hw_port=5`) + `uni_serdes` + `xpcs0` + `ZX279051 @ mdio0:01` | ✅ 2.5G / 1G 实测通过 |
+| 1G LAN2 / LAN3 | `SMAC1` (`hw_port=2`, `mdio0:0b`) + `SMAC2` (`hw_port=3`, `mdio0:0c`) | ✅ 实测通过 |
+| Wi-Fi 7 | MediaTek MT7992（PCIe Gen3 x2，2.4G + 5G 双频） | ✅ `mt76` 驱动 + 7680B EEPROM 实测通过 |
+| 双槽位切换 | `zte-fwslot` + `sysupgrade`（Slot 0 `0x800000` / Slot 1 `0x3500000`） | ✅ 原生双槽无缝升级 / 回滚 |
+| 重置按键 | `gpio0 0`（长按 10 秒恢复出厂） | ✅ 实测通过 |
+| 温度传感器 | `zx279133-pvt` (`/sys/class/thermal/thermal_zone0/temp`) | ✅ 实测通过 |
+
+## 仓库目录结构
+
+- `firmware/`：编译好的 `sysupgrade` 成品固件及 `SHA256SUMS`（含中文 LuCI 界面）
+- `zwrt-overlay/`：面向 `fxfall/ZWRT`（基于 commit `7e5ef9d`）的完整适配补丁与新增文件
+  - `zwrt-sr7110-modified.patch`：对上游已有文件的修改（`zte-fwslot`、`platform.sh`、`02_network`、`routers.mk`、`image/Makefile` 等）
+  - `target/linux/zte/files/arch/arm64/boot/dts/zte/zx279133-sr7110.dts`：SR7110 设备树
+  - `target/linux/zte/patches-7.3/735-net-zx279133-sr7110-dual-2g5.patch`：ZX279133 双 2.5G `XMAC0 + XMAC1` 并发支持补丁
+  - `target/linux/zte/mkfw/sr7110-mkfw.py`：SR7110 双槽固件打包与 U-Boot 内存窗口补丁脚本
+  - `Dockerfile.zwrt`：Ubuntu 24.04 编译环境镜像定义
+- `tools/`：
+  - `config_sr7110_telnet_clean.bin`：已彻底脱敏的通用开启 Telnet 配置包（导入后 Web 后台 `admin/admin`，Telnet `root` / `abc123!@#`）
+  - `zte-fwslot-sr7110`：静态编译的原厂系统兼容刷机工具（用于原厂 Telnet 首次刷入备用槽位）
+  - `uart.py`：零依赖 Python 串口终端脚本（TTL 救砖用，115200 8N1）
+
+## 快速刷机说明
+
+> ⚠️ **刷机前务必备份原厂 `mtd1`~`mtd10`（尤其是 `mtd2 tags` 和 `mtd3 wifi`）！**
+
+### 0. 开启原厂永久 Root Telnet（无拆机）
+1. 登录 SR7110 原厂 Web 管理后台（默认 `http://192.168.5.1`），进入 **路由设置 → 恢复备份配置**，上传 `tools/config_sr7110_telnet_clean.bin` 并等待重启。
+2. 重启后：
+   - 原厂 Web 后台默认密码为 `admin`（Wi-Fi 默认 `ZTE-BE5100` / `ZTE-BE5100-5G`，密码 `12345678`）；
+   - 使用任意终端（Windows 可用 PowerShell `telnet` / PuTTY / MobaXterm，Linux/macOS 直接 `telnet`）连接 `192.168.5.1` 端口 `23`：账号 `root`，密码 `abc123!@#`。
+
+### 1. 首次从原厂系统刷入（通过原厂 Telnet）
+在电脑的仓库目录下启动临时 HTTP 服务（如 `python3 -m http.server 8000`），然后在路由器 Telnet 中下载 `tools/zte-fwslot-sr7110` 和 `firmware/sr7110-immortalwrt-25.12-sysupgrade.bin` 到 `/tmp/` 后执行：
+```sh
+chmod +x /tmp/zte-fwslot-sr7110
+/tmp/zte-fwslot-sr7110 info
+/tmp/zte-fwslot-sr7110 write /tmp/sr7110-immortalwrt-25.12-sysupgrade.bin
+reboot
+```
+**双槽位启动机制说明**：SR7110 的 U-Boot 并非固定从 A 槽或 B 槽启动，而是开机时同时读取 Slot 0（A 槽 `0x800000`）与 Slot 1（B 槽 `0x3500000`）的固件头，**自动启动 `serial` 序号更大的有效槽位**。`zte-fwslot write` 和 `sysupgrade` 都会自动写入当前未运行的备用槽位，并将其 `serial` 设为 `当前最大 serial + 1`，因此无论新固件写入 A 槽还是 B 槽，重启后都会自动从新槽位启动；原系统保留在另一槽位作为备份。
+
+### 2. 已在 ImmortalWrt 内在线升级
+直接在 LuCI 网页 **系统 → 备份与升级 → 刷写新固件** 上传 `.bin`（勾选「保留配置」），或在 SSH 执行：
+```sh
+sysupgrade /tmp/sr7110-immortalwrt-25.12-sysupgrade.bin
+```
+
+### 3. 旁路由用户注意
+如内网接有旁路由（单臂非对称路由），建议在 **网络 → 防火墙** 中关闭「软件流量分载」与「硬件流量分载」（`flow_offloading=0`、`flow_offloading_hw=0`），避免 NPU 硬件流卸载导致非对称回包被丢弃。
+
+## 从源码复现编译
+
+```bash
+git clone --depth=1 https://github.com/fxfall/ZWRT.git
+cd ZWRT
+git apply /path/to/zwrt-overlay/zwrt-sr7110-modified.patch
+cp -r /path/to/zwrt-overlay/{target,package} ./
+# 在配置中选择 Target: zte/zx279133 -> Profile: ZTE ZXSLC SR7110 后编译
+make -j$(nproc)
+```
+
+## 致谢
+
+- [fxfall/ZWRT](https://github.com/fxfall/ZWRT)：提供完整的 ZX279133 开源内核、NPU 驱动、SerDes/XPCS 及 `zte-fwslot` 框架
+- [GaoYuCan/sr7100-openwrt](https://github.com/GaoYuCan/sr7100-openwrt)：参考同系列硬件与打包思路

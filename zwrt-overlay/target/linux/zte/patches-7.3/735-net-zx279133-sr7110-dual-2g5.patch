@@ -1,0 +1,356 @@
+--- a/drivers/net/ethernet/zte/zx279133.h
++++ b/drivers/net/ethernet/zte/zx279133.h
+@@ -82,7 +82,7 @@
+ #define ZX279133_LAN_VID		62
+ #define ZX279133_LAN_MAX_MTU		(ZX279133_MAX_MTU + VLAN_HLEN)
+ #define ZX279133_TX_RECLAIM_DELAY_MS	10
+-#define ZX279133_MAX_PHYS_PORTS		4
++#define ZX279133_MAX_PHYS_PORTS		5
+ #define ZX279133_ZX201_TAG_LEN		4
+ #define ZX279133_ZX201_TAG_TPID		0x0703U
+ #define ZX279133_ZX201_OMCI_TPID	0x0701U
+@@ -1027,6 +1027,12 @@
+ 	u8 primary_xmac_index;
+ 	u8 primary_hw_port;
+ 	struct zx279133_phys_port phys_ports[ZX279133_MAX_PHYS_PORTS];
++	struct phy *sec_serdes;
++	struct mdio_device *sec_xpcs_mdiodev;
++	struct dw_xpcs *sec_xpcs;
++	bool sec_serdes_powered;
++	phy_interface_t sec_serdes_interface;
++	u8 sec_xmac_index;
+ 	struct zx279133_usb_state usb;
+ 	struct net_device *pon_ndev;
+ 	struct zx279133_netdev_stats pon_stats;
+@@ -1546,6 +1552,10 @@
+ void zx279133_smac_link_up(struct zx279133_eth *eth, unsigned int smac_idx,
+ 			   int speed, int duplex);
+ void zx279133_smac_link_down(struct zx279133_eth *eth, unsigned int smac_idx);
++int zx279133_sec_xmac_prepare(struct zx279133_eth *eth);
++void zx279133_sec_xmac_unprepare(struct zx279133_eth *eth);
++void zx279133_sec_xmac_link_up(struct zx279133_eth *eth, int speed, int duplex);
++void zx279133_sec_xmac_link_down(struct zx279133_eth *eth);
+ int zx279133_pon_prepare(struct zx279133_eth *eth, bool datapath);
+ void zx279133_pon_detach(struct zx279133_eth *eth, struct net_device *ndev);
+ int zx279133_wan_port_bringup(struct zx279133_eth *eth);
+--- a/drivers/net/ethernet/zte/zx279133-ge.c
++++ b/drivers/net/ethernet/zte/zx279133-ge.c
+@@ -18,7 +18,7 @@
+ 
+ #include "zx279133-lan.h"
+ 
+-#define ZX279133_DIRECT_GE_PORTS	4
++#define ZX279133_DIRECT_GE_PORTS	5
+ 
+ struct sg351_ge_port {
+ 	struct device *dev;
+@@ -125,7 +125,8 @@
+ 	}
+ 
+ 	if (port->phydev && !port->phy_started) {
+-		sg351_ge_phy_hw_init(port->phydev);
++		if (port->interface != PHY_INTERFACE_MODE_2500BASEX)
++			sg351_ge_phy_hw_init(port->phydev);
+ 		phy_start(port->phydev);
+ 		phy_start_aneg(port->phydev);
+ 		port->phy_started = true;
+@@ -362,6 +363,12 @@
+ 		mac_idx = 0; /* SMAC0 */
+ 		hw_port = 1;
+ 		break;
++	case 4:
++		strscpy(name, "lan1", sizeof(name));
++		port_idx = 4;
++		mac_idx = 4; /* XMAC0 */
++		hw_port = 5;
++		break;
+ 	default:
+ 		return 0;
+ 	}
+--- a/drivers/net/ethernet/zte/zx279133-np.c
++++ b/drivers/net/ethernet/zte/zx279133-np.c
+@@ -151,12 +151,18 @@
+ 			return;
+ 		}
+ 		value = readl(eth->base + ZX279133_ROUTE_CLK);
+-		writel(value & ~ZX279133_ROUTE_CLK_EN,
+-		       eth->base + ZX279133_ROUTE_CLK);
+ 		if (eth->has_pon_port) {
++			writel(value & ~ZX279133_ROUTE_CLK_EN,
++			       eth->base + ZX279133_ROUTE_CLK);
+ 			regmap_write(eth->pon_route, 0, 1);
+ 			value = readl(eth->base + ZX279133_ROUTE_CTRL);
+ 			writel(value | BIT(2), eth->base + ZX279133_ROUTE_CTRL);
++		} else {
++			writel(value | ZX279133_ROUTE_CLK_EN,
++			       eth->base + ZX279133_ROUTE_CLK);
++			regmap_write(eth->pon_route, 0, 0);
++			value = readl(eth->base + ZX279133_ROUTE_CTRL);
++			writel(value & ~BIT(2), eth->base + ZX279133_ROUTE_CTRL);
+ 		}
+ 		return;
+ 	}
+--- a/drivers/net/ethernet/zte/zx279133-main.c
++++ b/drivers/net/ethernet/zte/zx279133-main.c
+@@ -277,9 +277,14 @@
+ 				zx279133_smac_link_up(eth, mac_idx,
+ 						      eth->phys_ports[p].speed,
+ 						      eth->phys_ports[p].duplex);
+-			else
++			else if (mac_idx < 4)
+ 				zx279133_smac_init(eth, mac_idx);
+ 		}
++		if (eth->sec_serdes && eth->sec_xpcs) {
++			ret = zx279133_sec_xmac_prepare(eth);
++			if (ret)
++				dev_warn(eth->dev, "secondary XMAC%u SerDes prepare failed: %d\n", eth->sec_xmac_index, ret);
++		}
+ 		mutex_unlock(&eth->xmac_lock);
+ 	}
+ 	zx279133_xmac_stats_start(eth);
+@@ -328,6 +333,7 @@
+ 		eth->serdes_interface = PHY_INTERFACE_MODE_NA;
+ 		eth->serdes_rearm_needed = false;
+ 	}
++	zx279133_sec_xmac_unprepare(eth);
+ 	zx279133_wifi_hw_quiesce_locked(eth);
+ 	zx279133_route_set(eth, false);
+ 	zx279133_np_restore(eth);
+@@ -1819,6 +1825,33 @@
+ 	if (ret)
+ 		return ret;
+ 
++	if (eth->multi_port_mode && !eth->has_pon_port) {
++		struct phy *sec_serdes = devm_phy_optional_get(dev, "sec-serdes");
++		if (IS_ERR(sec_serdes))
++			return dev_err_probe(dev, PTR_ERR(sec_serdes), "failed to get secondary SerDes PHY\n");
++		if (sec_serdes) {
++			struct device_node *sec_pcs_np = of_parse_phandle(dev->of_node, "zte,sec-pcs-handle", 0);
++			if (!sec_pcs_np)
++				return dev_err_probe(dev, -ENODEV, "secondary PCS phandle is missing\n");
++			eth->sec_xpcs_mdiodev = fwnode_mdio_find_device(of_fwnode_handle(sec_pcs_np));
++			if (!eth->sec_xpcs_mdiodev) {
++				of_node_put(sec_pcs_np);
++				return dev_err_probe(dev, -EPROBE_DEFER, "secondary XPCS MDIO device is unavailable\n");
++			}
++			ret = devm_add_action_or_reset(dev, zx279133_mdio_device_put, eth->sec_xpcs_mdiodev);
++			if (ret) { of_node_put(sec_pcs_np); return ret; }
++			eth->sec_xpcs = xpcs_create_fwnode(of_fwnode_handle(sec_pcs_np));
++			of_node_put(sec_pcs_np);
++			if (IS_ERR(eth->sec_xpcs))
++				return dev_err_probe(dev, PTR_ERR(eth->sec_xpcs), "failed to create secondary XPCS handle\n");
++			ret = devm_add_action_or_reset(dev, zx279133_xpcs_destroy, eth->sec_xpcs);
++			if (ret) return ret;
++			eth->sec_serdes = sec_serdes;
++			eth->sec_xmac_index = eth->primary_xmac_index == 0 ? 1 : 0;
++			eth->sec_serdes_interface = PHY_INTERFACE_MODE_NA;
++		}
++	}
++
+ 	ret = device_get_phy_mode(dev);
+ 	if (ret < 0)
+ 		return dev_err_probe(dev, ret,
+
+--- a/drivers/net/ethernet/zte/zx279133-netdev.c
++++ b/drivers/net/ethernet/zte/zx279133-netdev.c
+@@ -2994,14 +2994,16 @@
+ 		u8 hw_port = eth->phys_ports[port_idx].hw_port;
+ 		u8 mac_idx = eth->phys_ports[port_idx].mac_index;
+ 
+-		mutex_lock(&eth->xmac_lock);
+-		if (eth->phys_ports[port_idx].link_up)
+-			zx279133_smac_link_up(eth, mac_idx,
+-					      eth->phys_ports[port_idx].speed,
+-					      eth->phys_ports[port_idx].duplex);
+-		else
+-			zx279133_smac_init(eth, mac_idx);
+-		mutex_unlock(&eth->xmac_lock);
++		if (mac_idx < 4) {
++			mutex_lock(&eth->xmac_lock);
++			if (eth->phys_ports[port_idx].link_up)
++				zx279133_smac_link_up(eth, mac_idx,
++						      eth->phys_ports[port_idx].speed,
++						      eth->phys_ports[port_idx].duplex);
++			else
++				zx279133_smac_init(eth, mac_idx);
++			mutex_unlock(&eth->xmac_lock);
++		}
+ 
+ 		if (!(eth->brought_up_port_mask & BIT(hw_port))) {
+ 			u8 target;
+@@ -3086,7 +3088,8 @@
+ 		}
+ 	}
+ 	if (eth->hardware_prepared)
+-		zx279133_smac_link_up(eth, mac_idx, speed, duplex);
++		mac_idx < 4 ? zx279133_smac_link_up(eth, mac_idx, speed, duplex) :
++		zx279133_sec_xmac_link_up(eth, speed, duplex);
+ 	mutex_unlock(&eth->xmac_lock);
+ 	zx279133_wan_port_schedule_sync(eth);
+ }
+@@ -3104,7 +3107,8 @@
+ 			eth->phys_ports[p].link_up = false;
+ 	}
+ 	if (eth->hardware_prepared)
+-		zx279133_smac_link_down(eth, mac_idx);
++		mac_idx < 4 ? zx279133_smac_link_down(eth, mac_idx) :
++		zx279133_sec_xmac_link_down(eth);
+ 	mutex_unlock(&eth->xmac_lock);
+ 	zx279133_wan_port_schedule_sync(eth);
+ }
+--- a/drivers/net/ethernet/zte/zx279133-mac.c
++++ b/drivers/net/ethernet/zte/zx279133-mac.c
+@@ -1122,3 +1122,132 @@
+ 	.mac_disable_tx_lpi = zx279133_mac_disable_tx_lpi,
+ 	.mac_enable_tx_lpi = zx279133_mac_enable_tx_lpi,
+ };
++
++static inline u32 zx279133_sec_xmac_base(struct zx279133_eth *eth)
++{
++	return eth->sec_xmac_index == 0 ? ZX279133_XMAC0_BASE : ZX279133_XMAC1_BASE;
++}
++static inline u32 zx279133_sec_xmac_reset_mask(struct zx279133_eth *eth)
++{
++	return eth->sec_xmac_index == 0 ? BIT(10) : BIT(11);
++}
++static inline u32 zx279133_sec_xmac_sopc_ready_reg(struct zx279133_eth *eth)
++{
++	return eth->sec_xmac_index == 0 ? 0x342a4 : 0x342a8;
++}
++static inline u32 zx279133_sec_xmac_sopc_send_reg(struct zx279133_eth *eth)
++{
++	return eth->sec_xmac_index == 0 ? 0x342c0 : 0x342c4;
++}
++static inline u32 zx279133_sec_xmac_sopc_duplex_mask(struct zx279133_eth *eth)
++{
++	return eth->sec_xmac_index == 0 ? BIT(4) : BIT(5);
++}
++static void zx279133_sec_xmac_set_enabled(struct zx279133_eth *eth, bool enabled)
++{
++	void __iomem *xmac = eth->base + zx279133_sec_xmac_base(eth);
++	u32 value = readl(xmac + ZX279133_XMAC_RX_CTRL);
++	writel(enabled ? value | ZX279133_XMAC_ENABLE : value & ~ZX279133_XMAC_ENABLE, xmac + ZX279133_XMAC_RX_CTRL);
++	value = readl(xmac + ZX279133_XMAC_TX_CTRL);
++	writel(enabled ? value | ZX279133_XMAC_ENABLE : value & ~ZX279133_XMAC_ENABLE, xmac + ZX279133_XMAC_TX_CTRL);
++}
++int zx279133_sec_xmac_prepare(struct zx279133_eth *eth)
++{
++	int ret;
++	if (!eth->sec_serdes || !eth->sec_xpcs) return 0;
++	zx279133_sec_xmac_set_enabled(eth, false);
++	if (eth->sec_serdes_powered) {
++		ret = phy_power_off(eth->sec_serdes);
++		if (ret) return ret;
++		eth->sec_serdes_powered = false;
++	}
++	ret = phy_set_mode_ext(eth->sec_serdes, PHY_MODE_ETHERNET, PHY_INTERFACE_MODE_2500BASEX);
++	if (ret) return ret;
++	ret = phy_power_on(eth->sec_serdes);
++	if (ret) return ret;
++	eth->sec_serdes_powered = true;
++	eth->sec_serdes_interface = PHY_INTERFACE_MODE_2500BASEX;
++	usleep_range(2000, 2500);
++	return 0;
++}
++void zx279133_sec_xmac_unprepare(struct zx279133_eth *eth)
++{
++	if (!eth->sec_serdes) return;
++	zx279133_sec_xmac_set_enabled(eth, false);
++	if (eth->sec_serdes_powered && !phy_power_off(eth->sec_serdes)) {
++		eth->sec_serdes_powered = false;
++		eth->sec_serdes_interface = PHY_INTERFACE_MODE_NA;
++	}
++}
++void zx279133_sec_xmac_link_up(struct zx279133_eth *eth, int speed, int duplex)
++{
++	void __iomem *xmac = eth->base + zx279133_sec_xmac_base(eth);
++	void __iomem *reset = eth->base + ZX279133_SYS_SOFT_RESET;
++	phy_interface_t want_iface = (speed == SPEED_2500) ? PHY_INTERFACE_MODE_2500BASEX : PHY_INTERFACE_MODE_SGMII;
++	u32 speed_code = (speed == SPEED_2500) ? 6 : (speed == SPEED_1000 ? 3 : (speed == SPEED_100 ? 2 : 1));
++	u32 gate, value, mask;
++	if (!eth->sec_serdes || !eth->sec_xpcs_mdiodev) return;
++	zx279133_sec_xmac_set_enabled(eth, false);
++	gate = zx279133_nppt_gate_get(eth, BIT(4));
++	writel(0, eth->base + zx279133_sec_xmac_sopc_send_reg(eth));
++	if (eth->sec_serdes_interface != want_iface) {
++		if (eth->sec_serdes_powered) { phy_power_off(eth->sec_serdes); eth->sec_serdes_powered = false; }
++		if (!phy_set_mode_ext(eth->sec_serdes, PHY_MODE_ETHERNET, want_iface) && !phy_power_on(eth->sec_serdes)) {
++			eth->sec_serdes_powered = true;
++			eth->sec_serdes_interface = want_iface;
++			usleep_range(2000, 2500);
++		}
++	}
++	mask = zx279133_sec_xmac_reset_mask(eth);
++	value = readl(reset);
++	writel(value & ~mask, reset);
++	usleep_range(1718, 1818);
++	writel(value | mask, reset);
++	mdiodev_c45_write(eth->sec_xpcs_mdiodev, MDIO_MMD_PCS, 7, want_iface == PHY_INTERFACE_MODE_2500BASEX ? 0x0e : 1);
++	mdiodev_c45_modify(eth->sec_xpcs_mdiodev, MDIO_MMD_PMAPMD, MII_BMCR, ZX279133_XPCS_SPEED_SEL, 0);
++	mdiodev_c45_modify(eth->sec_xpcs_mdiodev, MDIO_MMD_PMAPMD, MII_BMCR, ZX279133_XPCS_LOW_POWER, ZX279133_XPCS_LOW_POWER);
++	usleep_range(859, 959);
++	mdiodev_c45_modify(eth->sec_xpcs_mdiodev, MDIO_MMD_PMAPMD, MII_BMCR, ZX279133_XPCS_LOW_POWER, 0);
++	mdiodev_c45_modify(eth->sec_xpcs_mdiodev, MDIO_MMD_VEND2, MII_BMCR,
++		BMCR_ANENABLE | BMCR_SPEED1000 | BMCR_SPEED100 | BMCR_FULLDPLX,
++		(want_iface == PHY_INTERFACE_MODE_2500BASEX ? BMCR_SPEED1000 : (speed == SPEED_1000 ? BMCR_SPEED1000 : speed == SPEED_100 ? BMCR_SPEED100 : 0)) |
++		(duplex == DUPLEX_HALF ? 0 : BMCR_FULLDPLX));
++	mdiodev_c45_modify(eth->sec_xpcs_mdiodev, MDIO_MMD_VEND2, ZX279133_XPCS_VR_MII_DIG_CTRL1,
++		ZX279133_XPCS_MAC_AUTO_SW | ZX279133_XPCS_2G5_EN | BIT(13), want_iface == PHY_INTERFACE_MODE_2500BASEX ? BIT(13) : 0);
++	mdiodev_c45_modify(eth->sec_xpcs_mdiodev, MDIO_MMD_VEND2, ZX279133_XPCS_VR_MII_AN_CTRL,
++		ZX279133_XPCS_AN_INTR_EN | ZX279133_XPCS_SGMII_LINK_STS | ZX279133_XPCS_PCS_MODE_MASK,
++		ZX279133_XPCS_SGMII_LINK_STS | FIELD_PREP(ZX279133_XPCS_PCS_MODE_MASK, 2));
++	mdiodev_c45_modify(eth->sec_xpcs_mdiodev, MDIO_MMD_PCS, ZX279133_XPCS_BYPASS_REG, ZX279133_XPCS_BYPASS_EN, ZX279133_XPCS_BYPASS_EN);
++	writel(0x00010000, xmac + ZX279133_XMAC_TX_CTRL);
++	value = readl(xmac + ZX279133_XMAC_TX_CTRL);
++	writel((value & ~ZX279133_XMAC_SPEED_MASK) | FIELD_PREP(ZX279133_XMAC_SPEED_MASK, speed_code), xmac + ZX279133_XMAC_TX_CTRL);
++	value = readl(xmac + ZX279133_XMAC_DUPLEX);
++	writel(duplex == DUPLEX_HALF ? (value | ZX279133_XMAC_HALF_DUPLEX) : (value & ~ZX279133_XMAC_HALF_DUPLEX), xmac + ZX279133_XMAC_DUPLEX);
++	writel(0x3e800086 | ZX279133_XMAC_RX_IPC, xmac + ZX279133_XMAC_RX_CTRL);
++	writel(0x80000001, xmac + ZX279133_XMAC_FRAME_CFG);
++	writel(2, xmac + ZX279133_XMAC_MODE_CFG);
++	value = readl(xmac + ZX279133_XMAC_MISC_CFG);
++	writel(value | BIT(9), xmac + ZX279133_XMAC_MISC_CFG);
++	if (eth->sec_xmac_index == 0 && !(readl(eth->base + 0x84) & BIT(0))) {
++		if (eth->sec_serdes_powered) { phy_power_off(eth->sec_serdes); eth->sec_serdes_powered = false; }
++		if (!phy_power_on(eth->sec_serdes)) { eth->sec_serdes_powered = true; usleep_range(2000, 2500); }
++	}
++	value = readl(eth->base + 0x343f0);
++	writel(duplex == DUPLEX_HALF ? (value | zx279133_sec_xmac_sopc_duplex_mask(eth)) : (value & ~zx279133_sec_xmac_sopc_duplex_mask(eth)), eth->base + 0x343f0);
++	readl_poll_timeout(eth->base + zx279133_sec_xmac_sopc_ready_reg(eth), value, value & BIT(0), 100, 10000);
++	usleep_range(4295, 4395);
++	writel(1, eth->base + zx279133_sec_xmac_sopc_send_reg(eth));
++	zx279133_sec_xmac_set_enabled(eth, true);
++	if (want_iface == PHY_INTERFACE_MODE_SGMII) {
++		u16 bmcr = (speed == SPEED_1000 ? BMCR_SPEED1000 : (speed == SPEED_100 ? BMCR_SPEED100 : 0)) | (duplex == DUPLEX_HALF ? 0 : BMCR_FULLDPLX) | BMCR_ANENABLE;
++		mdiodev_c45_write(eth->sec_xpcs_mdiodev, MDIO_MMD_VEND2, ZX279133_XPCS_VR_MII_AN_CTRL, ZX279133_XPCS_AN_INTR_EN | ZX279133_XPCS_SGMII_LINK_STS | FIELD_PREP(ZX279133_XPCS_PCS_MODE_MASK, 2));
++		mdiodev_c45_write(eth->sec_xpcs_mdiodev, MDIO_MMD_VEND2, ZX279133_XPCS_VR_MII_DIG_CTRL1, 0x2000 | ZX279133_XPCS_MAC_AUTO_SW);
++		mdiodev_c45_write(eth->sec_xpcs_mdiodev, MDIO_MMD_VEND2, MII_BMCR, bmcr);
++	}
++	zx279133_nppt_gate_put(eth, gate);
++}
++void zx279133_sec_xmac_link_down(struct zx279133_eth *eth)
++{
++	writel(0, eth->base + zx279133_sec_xmac_sopc_send_reg(eth));
++	zx279133_sec_xmac_set_enabled(eth, false);
++}
+--- a/drivers/net/ethernet/zte/zx279133-idm.c
++++ b/drivers/net/ethernet/zte/zx279133-idm.c
+@@ -754,6 +754,8 @@
+ 			rx_ndev = eth->phys_ports[2].ndev;
+ 		else if (source_port == 1)
+ 			rx_ndev = eth->phys_ports[3].ndev;
++		else if ((source_port == 5 || source_port == 6) && !eth->has_pon_port)
++			rx_ndev = eth->phys_ports[4].ndev;
+ 		if (!rx_ndev || rx_ndev == READ_ONCE(eth->pon_ndev) ||
+ 		    !netif_running(rx_ndev) || len < ETH_HLEN + 28)
+ 			return false;
+@@ -1731,6 +1733,9 @@
+ 					rx_ndev = eth->phys_ports[2].ndev;
+ 				} else if (source_port == 1) {
+ 					rx_ndev = eth->phys_ports[3].ndev;
++				} else if ((source_port == 5 || source_port == 6) && !eth->has_pon_port &&
++					   eth->phys_ports[4].ndev) {
++					rx_ndev = eth->phys_ports[4].ndev;
+ 				} else if (source_port == 6 || source_port == 0) {
+ 					void (*rx_fixup)(struct sk_buff *skb) =
+ 						READ_ONCE(zx279133_pon_rx_fixup_hook);
