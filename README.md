@@ -13,14 +13,19 @@
 | 1G LAN2 / LAN3 | `SMAC1` (`hw_port=2`, `mdio0:0b`) + `SMAC2` (`hw_port=3`, `mdio0:0c`) | ✅ 实测通过 |
 | Wi-Fi 7 | MediaTek MT7992（PCIe Gen3 x2，2.4G + 5G 双频） | ✅ `mt76` 驱动 + 7680B EEPROM 实测通过 |
 | 双槽位切换 | `zte-fwslot` + `sysupgrade`（Slot 0 `0x800000` / Slot 1 `0x3500000`） | ✅ 原生双槽无缝升级 / 回滚 |
+| 流量总数统计 | `nlbwmon` + `luci-app-nlbwmon`（含中文语言包与 `chartjs`） | ✅ 已加入源码配置 |
+| 概览实时速率条 | `30_network.js`（每 3 秒通过 `ubus network.device status` 刷新 WAN 收发速率） | ✅ 已修复缓存不动问题 |
 | 重置按键 | `gpio0 0`（长按 10 秒恢复出厂） | ✅ 实测通过 |
 | 温度传感器 | `zx279133-pvt` (`/sys/class/thermal/thermal_zone0/temp`) | ✅ 实测通过 |
+
+> ⚠️ **兼容性提醒**：不同批次的机器可能物料不一样，本固件只在作者自己的机器上完美测试成功，刷机后建议观察一段时间。
 
 ## 仓库目录结构
 
 - `firmware/`：编译好的 `sysupgrade` 成品固件及 `SHA256SUMS`（含中文 LuCI 界面）
 - `zwrt-overlay/`：面向 `fxfall/ZWRT`（基于 commit `7e5ef9d`）的完整适配补丁与新增文件
-  - `zwrt-sr7110-modified.patch`：对上游已有文件的修改（`zte-fwslot`、`platform.sh`、`02_network`、`routers.mk`、`image/Makefile` 等）
+  - `zwrt-sr7110-modified.patch`：对上游已有文件的修改（`zte-fwslot`、`platform.sh`、`02_network`、`routers.mk`（已加入 `nlbwmon` 流量总数统计）、`image/Makefile` 等）
+  - `luci-patches/30_network.js`：修复状态概览页实时速率条轮询不刷新的补丁（改用 `network.device status` 实时读取字节计数）
   - `target/linux/zte/files/arch/arm64/boot/dts/zte/zx279133-sr7110.dts`：SR7110 设备树
   - `target/linux/zte/patches-7.3/735-net-zx279133-sr7110-dual-2g5.patch`：ZX279133 双 2.5G `XMAC0 + XMAC1` 并发支持补丁
   - `target/linux/zte/mkfw/sr7110-mkfw.py`：SR7110 双槽固件打包与 U-Boot 内存窗口补丁脚本
@@ -64,8 +69,11 @@ sysupgrade /tmp/sr7110-immortalwrt-25.12-sysupgrade.bin
 ```bash
 git clone --depth=1 https://github.com/fxfall/ZWRT.git
 cd ZWRT
+./scripts/feeds update -a && ./scripts/feeds install -a
 git apply /path/to/zwrt-overlay/zwrt-sr7110-modified.patch
 cp -r /path/to/zwrt-overlay/{target,package} ./
+cp /path/to/zwrt-overlay/luci-patches/30_network.js \
+   feeds/luci/modules/luci-mod-status/htdocs/luci-static/resources/view/status/include/30_network.js
 # 在配置中选择 Target: zte/zx279133 -> Profile: ZTE ZXSLC SR7110 后编译
 make -j$(nproc)
 ```
