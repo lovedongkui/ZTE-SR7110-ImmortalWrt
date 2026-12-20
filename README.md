@@ -1,6 +1,10 @@
 # ZTE ZXSLC SR7110（晴天 BE5100 Pro+）ImmortalWrt 适配
 
-基于上游 [fxfall/ZWRT](https://github.com/fxfall/ZWRT)（ImmortalWrt 25.12 + Linux 7.3.8）完成的中兴 **ZXSLC SR7110（晴天 BE5100 Pro+，板型 `E3710P` / `product_vid=4`）** 开源内核与固件适配。
+> **维护说明**：本仓库已完成硬件全功能适配与关键 Bug 修复，现进入归档状态，不再主动维护；欢迎任意开发者 Fork 后自行维护、迭代或向上游提交 PR。
+>
+> **免责声明**：本固件仅在作者自有设备上测试通过。同一型号设备可能因生产批次不同存在硬件差异（尤其是 Wi-Fi、PHY 与闪存），刷机前请务必完整备份原厂所有分区（尤其是 `tags` 与 `wifi` 校准分区）并提前验证 TTL 串口，刷机风险自负。
+
+基于上游 [fxfall/ZWRT](https://github.com/fxfall/ZWRT)（ImmortalWrt 25.12 + Linux 7.3.8）完成的中兴 **ZXSLC SR7110（晴天 BE5100 Pro+，板型 `E3710P` / `product_vid=4`）** 开源内核与固件适配。完整移植过程与版本变更见 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md)。
 
 ## 硬件规格与适配状态
 
