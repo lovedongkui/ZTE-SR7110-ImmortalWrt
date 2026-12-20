@@ -1,0 +1,590 @@
+echo === GPIO ===; cat /sys/kernel/debug/gpio 2>/dev/null
+=== GPIO ===
+gpiochip0: GPIOs 0-15, parent: platform/10d10000.gpio, 10d10000.gpio:
+
+gpiochip1: GPIOs 16-31, parent: platform/10d10040.gpio, 10d10040.gpio:
+
+gpiochip2: GPIOs 32-47, parent: platform/10d10080.gpio, 10d10080.gpio:
+
+gpiochip3: GPIOs 48-63, parent: platform/10d100c0.gpio, 10d100c0.gpio:
+
+gpiochip4: GPIOs 64-79, parent: platform/10d10100.gpio, 10d10100.gpio:
+/ # 
+echo === PROC_ZTE ===; ls /proc/zte /proc/zte/verinfo 2>/dev/null; for f in 
+
+/proc/zte/verinfo/*; do echo $f: $(cat $f 2>/dev/null); done
+=== PROC_ZTE ===
+/proc/zte:
+bbx       ledkey_m  sys       verinfo
+
+/proc/zte/verinfo:
+bootVersion         fwdescription       otherbootVersion    verdate
+cspversion          hardVersion         othersoftVersion    versionopenorclose
+cspversionheader    loadtype            softVersion         versionstates
+/proc/zte/verinfo/bootVersion: V1.0.0
+/proc/zte/verinfo/cspversion: CSP_BUILD_TIME : Tue Apr 29 14:15:17 CST 2025 CSP_VERSION : V4.0.00
+/proc/zte/verinfo/cspversionheader: 0200000002000000000000000100000000000000000098000000ae020100000000008000000098000000e4000000000000000000718000001080000056312e302e302e3342372e38303030000000000000000000000000000100000000002e02708c4a00340318006ebcbc3a0000ca0114036400bbc552f2000080000000d0020000000000000001000050030000d00200000000000000015a58534c43205352373131300000000000000000000000000000000000000000000000000000000014030000c3365b8001000000010000005c217bcd3230323530343239313434343536000000000000ffffffffffffffff000000080000010000000000000000000000000000000000000000000000000000000000000000000000000000000000333333336666666699999999cccccccc00000000000000000000000056312e302e3000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000080000000500300005003000020060000000002000000000000000537ab59000000000000680300007e050000000000005003000068030000b4030000000000000000718000001080000056312e302e302e3342372e38303030000000000000000000000000000100000000002e02708c4a00340318006ebcbc3a0000ca0114036400bbc552f2000080000000d0020000000000000001000050030000d00200000000000000015a58534c43205352373131300000000000000000000000000000000000000000000000000000000014030000c3365b8001000000010000005c217bcd3230323530343239313434343536000000000000ffffffffffffffff000000080000010000000000000000000000000000000000000000000000000000000000000000000000000000000000333333336666666699999999cccccccc00000000000000000000000056312e302e300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008000000050030000500300002006000050030200000000000000888d32d9
+/proc/zte/verinfo/fwdescription: FwDescription: ZXSLC SR7110
+/proc/zte/verinfo/hardVersion: V1.0.0
+/proc/zte/verinfo/loadtype: 3
+/proc/zte/verinfo/otherbootVersion: V1.0.0
+/proc/zte/verinfo/othersoftVersion: V1.0.0.3B7.8000
+/proc/zte/verinfo/softVersion: V1.0.0.3B7.8000
+/proc/zte/verinfo/verdate: 20250429144456
+/proc/zte/verinfo/versionopenorclose: close
+/proc/zte/verinfo/versionstates: =========================Version Information========================= curverBootStartPhyAddr: 0x00800000 currentverphyaddr: 0x00980000 curverheaderaddr: 0x02ae0000 curverSerialNumber: 0x00000002 IsCurrentVersion: 0x00000001 curverIsBad: 0x00000000 curverheader_lowstart: 0x00800000 curverheader_lowendstart: 0x03500000 curverheader_highstart: 0x03500000 curverheader_highendStart: 0x06200000 curversignsize: 0x00000000 curFirmwareForm: 0x00000001 curFirmwareType: 0x00000000 curverjffs: 0x00e40000 curUpgradeKey1: 0x00008071 curUpgradeKey2: 0x00008010 backverphyaddr: 0x03680000 backverheaderaddr: 0x057e0000 backverSerialNumber: 0x00000002 IsCurrentVersion: 0x00000000 backverIsBad: 0x00000000 backverjffs: 0x03b40000 maxversionum: 0x00000002 =====================================================================
+/ # 
+echo === DMESG_NET_PHY ===; dmesg | grep -iE "mdio|phy|279051|8226|rtl|serde
+
+s|xmac|smac|eth|lan|wan|led|key|gpio|nand|vid|product|port"
+=== DMESG_NET_PHY ===
+Booting Linux on physical CPU 0x0000000000 [0x410fd034]
+psci: probing for conduit method from DT.
+rcu:    RCU event tracing is enabled.
+GICv3: Distributor has no Range Selector support
+GICv3: no VLPI support, no direct LPI support
+random: get_random_bytes called from start_kernel+0x2c8/0x3e8 with crng_init=0
+clk_common: pll_lsp_2000m_clk:failed to find property zx-clock,pll-en-bit
+clk_common: pll_1376m_clk:failed to find property zx-clock,pll-en-bit
+clk_common: pll_fpp_2500m_clk:failed to find property zx-clock,pll-en-bit
+__sysctrl_base=0x0,__gpio_base=0xffffffc01005d000,
+CPU features: detected: 32-bit EL0 Support
+product_vid = 4
+product_vid is 4, current_board id is 4, current name is E3710P.
+zxic-pinctrl 10e20000.pinctrl: invalid pin list in gpio-range node
+printk: console [ttyAMA0] enabled
+zx_gpio 10d10000.gpio: ZX GPIO chip registered
+product_vid = 4
+zx_gpio 10d10040.gpio: ZX GPIO chip registered
+zx_gpio 10d10080.gpio: ZX GPIO chip registered
+zx_gpio 10d100c0.gpio: ZX GPIO chip registered
+zx_gpio 10d10100.gpio: ZX GPIO chip registered
+tcp_listen_portaddr_hash hash table entries: 256 (order: 0, 4096 bytes, linear)
+jffs2: version 2.2. (NAND) © 2001-2006 Red Hat, Inc.
+zx_mdio 14f01000.mdio: Failed to get mdio pins
+zx_mdio 14f01000.mdio: Cannot found phy-power property in mdio
+zx_mdio 14f01000.mdio: MDIO id = 0, clock = 2500000
+zx_mdio 14f01000.mdio: MDIO probe success!
+zx_mdio 14f02000.mdio: Failed to get mdio pins
+zx_mdio 14f02000.mdio: MDIO id = 1, clock = 2500000
+zx_mdio 14f02000.mdio: MDIO probe success!
+zx_pvt_sensor_cln22ulp 10e70000.pvt: Enabled with temp 0x1b0
+pwm-regulator soc:regulator@cpu: Failed to get PWM: -517
+spi-nand spi0.0: Foresee SPI NAND was found.
+spi-nand spi0.0: 128 MiB, block size: 128 KiB, page size: 2048, OOB size: 64
+8021q: 802.1Q VLAN Support v1.8
+11930:22:53 [Kernm255][Info] [ver_info_nand_v(1006)ver_info_init] 
+11930:22:53 [KQOS][Info] [qp_act_api.c(68)QoSPolicerActRe] Register Action(vlan_prio_mark)
+11930:22:53 [KQOS][Info] [qp_act_api.c(68)QoSPolicerActRe] Register Action(dscp_vlan_prio_mark)
+pwm-regulator soc:regulator@cpu: Failed to get PWM: -517
+pwm-regulator soc:regulator@cpu: Failed to get PWM: -517
+LedGpioInit <5>
+LedGpioInit <2>
+LedGpioInit <6>
+KeyGpioInit <0>
+KeyGpioInit <13>
+jffs2: jffs2_scan_inode_node(): CRC failed on node at 0x00180fc0: Read 0xffffffff, calculated 0x9bf96f05
+smac4,051 phy 0x1 pll no lock
+zxic_051_phy soft pd!
+xmac_4 <phy_id:0x1> phy 051 init done
+smac5,051 phy 0x1 pll no lock
+zxic_051_phy soft pd!
+xmac_5 <phy_id:0x1> phy 051 init done
+Start insmod R8226b_init!
+R8226b init success!
+pon_serdes_base is 0xffffffc010ee0000
+pon_serdes_pll_base is 0xffffffc010f00000
+uni_serdes_base is 0xffffffc011500000
+gephy_apb_base is 0xffffffc011800000
+xmac0_pcs_base is 0xffffffc018000000
+enter eth pll cfg 
+mode_eth_2p5gbase_x_cfg
+com pll lock failed!
+serdes init failed because the pll or cdr is not lock
+pon mode UP_WAN_P2P 16
+lan_up=1, lan_up_port=0
+lan_up=1, corrected lan_up_port=6
+pwm-regulator soc:regulator@cpu: Failed to get PWM: -517
+eth0, uni5 init
+eth1, uni4 init
+eth2, uni1 init
+eth3, uni2 init
+smac_reset restore val = 0xffffffff
+enter smac_init
+write smac an ctrl ,mac = 0x0
+read SOPC_CLR_OVER_READY_SMAC = 0x1, mac = 0x0
+write SOPC_SEND_EN_CFG_SMAC,mac = 0x0
+exit smac_init:mac=0x0
+init gephy apb base
+smac_reset restore val = 0xffffffff
+enter smac_init
+write smac an ctrl ,mac = 0x1
+read SOPC_CLR_OVER_READY_SMAC = 0x1, mac = 0x1
+write SOPC_SEND_EN_CFG_SMAC,mac = 0x1
+exit smac_init:mac=0x1
+smac_reset restore val = 0xffffffff
+enter smac_init
+write smac an ctrl ,mac = 0x2
+read SOPC_CLR_OVER_READY_SMAC = 0x1, mac = 0x2
+write SOPC_SEND_EN_CFG_SMAC,mac = 0x2
+exit smac_init:mac=0x2
+smac_reset restore val = 0xffffffff
+enter smac_init
+write smac an ctrl ,mac = 0x3
+read SOPC_CLR_OVER_READY_SMAC = 0x1, mac = 0x3
+write SOPC_SEND_EN_CFG_SMAC,mac = 0x3
+exit smac_init:mac=0x3
+xmac type 279051 ,xmac_phy_id[0]  1,xmac_phy_id[1]  1
+0 serdes option is 0
+1 serdes option is 0
+xmac1_work_mode 4
+create smac_check_phy_task_thread ok!
+pon: netif_napi_add() called with weight 512
+xmac_pcs_base_addr ffffffc018000000
+woe_pre_init : woe_ddr_phy_start = 0. using woe_init()
+zx_woe_ddr_probe:line 98, failed to get WOE int irq
+zte,zx279133-woe-ddr: probe of soc:woe@19240000 failed with error -1
+[WOE] woeParseGlobalCfg : read size_of_intercept_rxdmad= failed
+[WOE] woeParseGlobalCfg : read size_of_intercept_rxd= failed
+[WOE] woeParseGlobalCfg : read rx_dmad_bitmap0_val= failed
+[WOE] woeParseGlobalCfg : read rx_dmad_bitmap1_val= failed
+[WOE] woeParseGlobalCfg : read rxd_bitmap0_val= failed
+[WOE] woeParseGlobalCfg : read rxd_bitmap1_val= failed
+[WOE] woeParseGlobalCfg : read rxd_bitmap2_val= failed
+[WOE] woeParseGlobalCfg : read rxd_sdp0_offset_val= failed
+[WOE] woeParseGlobalCfg : band2 is disabled
+[WOE] woe_config: band 0 buf addr ring phyaddr 9dd00000, size 4, num 8192
+[WOE] woe_config: band 0 buf ring phyaddr 9dd08100, size 2048, num 8192
+[WOE] woe_config: band 0 cpu dmad ring phyaddr 9ed08200, size 16, num 2048
+[WOE] woe_config: cpu txd ring phyaddr 9ed10300, size 76, num 2048
+[WOE] woe_config: band 0 token ring phyaddr 9ed36400, size 2, num 7168
+[WOE] woe_config: band 1 buf addr ring phyaddr 9ed39d00, size 4, num 8192
+[WOE] woe_config: band 1 buf ring phyaddr 9ed41e00, size 2048, num 8192
+[WOE] woe_config: band 1 cpu dmad ring phyaddr 9fd41f00, size 16, num 2048
+[WOE] woe_config: cpu txd ring phyaddr 9fd4a000, size 76, num 2048
+[WOE] woe_config: band 1 token ring phyaddr 9fd70100, size 2, num 7168
+[WOE] woe_config : band 2 disabled
+[WOE] woe_config: tkpla ring phyaddr 9fd73a00, size 8, num 4096
+[WOE] woePayloadAddrTokenMappingRingInit : band 2 is disabled
+multicast table size: 1536, max join ports number 10
+g_sw_cap.sw_wan_port=5
+g_sw_cap.sw_wan_mask=0x20
+g_sw_cap.sw_all_port_count=7
+g_sw_cap.sw_all_port_mask=0x3b6
+g_sw_cap.wantype0
+ptSwInfo->wan_logicport=0
+port id 0, name pon
+port id 1, name sw
+port id 2, name sw
+port id 3, name sw
+sw_set_uni_as_wan uni=5
+zte_api_sw_lan_up_pon_set ok
+tm_port_pvid_set fail, error p_port 8
+[zte_api_sw_vlan_set_port_pvid] L629 sw api set failed!
+zte_zx_api_sw_port_init fails!!!!
+[tm_query_wan_port] L19798 trans port(9) to ppu port failed!
+tm_port_multicast_unhit_act_set fail, error port 9
+[zte_api_sw_set_port_muticast_unhit_act] L9887 tm sdk failed!
+tm_vlan_check_ena_set fail, error port 9
+tm_vlan_check_ena_set fail, error port 9
+tm_mac_da_look_ena_get fail, error port 9
+tm_mac_da_look_ena_set  fail, error port 9
+tm_port_onu_mode_set  fail, error port 9
+[zte_api_sw_port_init] L9816 tm sdk failed!
+tm_port_pvid_set fail, error p_port 9
+[zte_api_sw_vlan_set_port_pvid] L629 sw api set failed!
+tm_vlantable_add_set fail, error port 9
+[zte_api_sw_vlan_set_port_vlancfg] L680 tm sdk failed!
+tm_vlantable_add_set fail, error port 9
+[zte_api_sw_vlan_set_port_vlancfg] L680 tm sdk failed!
+[tm_query_wan_port] L19798 trans port(9) to ppu port failed!
+tm_vlantable_add_set fail, error port 9
+[zte_api_sw_vlan_set_port_vlancfg] L680 tm sdk failed!
+tm_port_isolate_set  fail1, error port 9
+[zte_api_sw_port_set_port_isolatemask] L1597 tm sdk failed!
+tm_port_brdcast_flood_ena_set fail, error port 9
+tm_port_pon_broadcast_floodcontrolmask fail, error port 9
+[zte_api_sw_set_port_brdcast] L9834 tm sdk failed!
+tm_port_unknwn_unicast_flood_set fail, error port 9
+tm_port_pon_unkuni_floodcontrolmask fail, error port 9
+[zte_api_sw_set_port_unicast] L9853 tm sdk failed!
+tm_port_unknwn_multicast_flood_set fail, error port 9
+tm_port_unknwn_multicast_floodport_set fail, error port 9
+[zte_api_sw_set_port_muticast] L9872 tm sdk failed!
+zte_zx_api_sw_port_init fails!!!!
+tm_port_egress_traffic_sharp_set fail
+zte_api_sw_port_set_port_ratelimit port:(16) direct:(1) enable:(1) rate:(2048 kpbs) ifgMode:(1)
+tm_port_egress_traffic_sharp_set fail
+zte_api_sw_port_set_port_ratelimit port:(17) direct:(1) enable:(1) rate:(2048 kpbs) ifgMode:(1)
+init done lan port 5 
+init done lan port 4 
+init done lan port 1 
+init done lan port 2 
+twin_eth_port [0] : 255
+twin_eth_port [1] : 255
+twin_eth_port [2] : 255
+twin_eth_port [3] : 255
+twin_eth_port [4] : 5
+twin_eth_port [5] : 4
+twin_eth_port [6] : 255
+twin_eth_port [7] : 255
+zte-msi 1f000000.msi: vector_phy : 0x10e00000 
+pwm-regulator soc:regulator@cpu: Failed to get PWM: -517
+zte-msi 1f400000.msi: vector_phy : 0x10e00004 
+pwm-regulator soc:regulator@cpu: Failed to get PWM: -517
+pcie@15200000:Initialize pcie's phy!!!
+pcie@15202000:Initialize pcie's phy!!!
+pci 0000:00:00.0: supports D1 D2
+pci 0000:00:00.0: PME# supported from D0 D1 D3hot
+pci 0000:01:00.0: PME# supported from D0 D3hot D3cold
+pcieport 0000:00:00.0: PME: Signaling with IRQ 28
+pwm-regulator soc:regulator@cpu: Failed to get PWM: -517
+pcieport 0000:00:00.0: AER: enabled with IRQ 28
+pwm-regulator soc:regulator@cpu: Failed to get PWM: -517
+pwm-regulator soc:regulator@cpu: Failed to get PWM: -517
+pwm-regulator soc:regulator@cpu: Failed to get PWM: -517
+genirq: Setting trigger mode 8 for irq 18 failed (gic_set_type+0x0/0x110)
+zte,zx27913x-pcie 15200000.pcie: Request pcie link down irq [18] failed
+pwm-regulator soc:regulator@cpu: Failed to get PWM: -517
+proc_mkdir wlan_offload success
+Loading modules backported from Linux version v5.15.81-0-ge4a7232c917c
+Backport generated by backports.git v5.15.81-1-0-ge1867d55
+cfg80211: Loading compiled-in X.509 certificates for regulatory database
+physical_device_init!
+wlan_offload_init(789):ring 0 init 
+[WOE] woe_parse_cfg : read ring0_force_band_index= failed
+[WOE] woe_config_per_ring: tx dmad ring phyaddr 9fd7bb00, size 16, num 2048
+[WOE] woe_config_per_ring: woe txd ring phyaddr 9fd83c00, size 76, num 8192
+[WOE] woe_config_per_ring: rx dmad ring phyaddr 9fe1bd00, size 16, num 1536
+[WOE] woeShapingInit : ring 0 shaping disabled
+wlan_offload_init(804):WOE0[ffffffc010e96000] init succ size(2048) addr(0x9fd7bb00) 
+wlan_offload_init(789):ring 2 init 
+[WOE] woe_parse_cfg : read ring2_force_band_index= failed
+[WOE] woe_config_per_ring: tx dmad ring phyaddr 9fe21e00, size 16, num 2048
+[WOE] woe_config_per_ring: woe txd ring phyaddr 9fe29f00, size 76, num 8192
+[WOE] woe_config_per_ring: rx dmad ring phyaddr 9fec2000, size 16, num 1536
+[WOE] woeShapingInit : ring 2 shaping disabled
+wlan_offload_init(804):WOE2[ffffffc010e9d000] init succ size(2048) addr(0x9fe21e00) 
+wlan_offload_init(799):WOE4 init fail 
+mt7992 0000:01:00.0: connac_if_alloc_device(): hw:00000000ed575e08, priv:00000000e8a53f1c, phy_size = 288
+physical_device_init!
+physical_device_add_main_device: add physical device obj 00000000da505429, device(=00000000430fd358), index(=0), chip=(0x7992)!
+mt7992 0000:01:00.0: connac_if_register_device_with_phy()
+physical_device_add_mac_adapter(): device(=00000000430fd358, index=0), mac_ad index(=0)!
+mt7992 0000:01:00.0: connac_if_alloc_phy()
+mt7992 0000:01:00.0: connac_if_alloc_phy(): hw:00000000d376299a, priv:00000000dac6d085
+mt7992 0000:01:00.0: connac_if_register_device_with_phy()
+physical_device_add_mac_adapter(): device(=00000000430fd358, index=0), mac_ad index(=1)!
+pwm-regulator soc:regulator@cpu: Failed to get PWM: -517
+11930:23:21 [KernOSS][Warn] [oss_kernel_comm(298)Kernel_ASEND]  failed:net = 0000000000000000, receiver = cspd.cspd.fw_core_mgr, msgid = 0xa5b2, ptr = 000000000545a702, len = 64, priority = 0, iRet=-1009
+device eth0 entered promiscuous mode
+==========sw_port_set_ethdev_carrier.
+================>I will set g_ethdev_carrierFlag to 1.
+000000070000001f07>[br_com_index.c(112)br_port_renew_i] netdevice[br0] is not a port
+000000070000001f07>[br_com_filter.c(494)br_rule_add] ADD ports[31]' filter, group_key[0]
+000000070000000807>[br_multicast_se(1712)set_igmp_wanup_] set_igmp_wanup_sendquery sendquery =  1
+000000070000001f07>[br_com_index.c(112)br_port_renew_i] netdevice[eth1] is not a port
+000000070000001f07>[br_com_filter.c(494)br_rule_add] ADD ports[0]' filter, group_key[3]
+br0: port 1(eth1) entered blocking state
+br0: port 1(eth1) entered disabled state
+device eth1 entered promiscuous mode
+000000070000001f07>[br_com_index.c(112)br_port_renew_i] netdevice[eth2] is not a port
+000000070000001f07>[br_com_filter.c(494)br_rule_add] ADD ports[1]' filter, group_key[4]
+br0: port 2(eth2) entered blocking state
+br0: port 2(eth2) entered disabled state
+device eth2 entered promiscuous mode
+000000070000001f07>[br_com_index.c(112)br_port_renew_i] netdevice[eth3] is not a port
+000000070000001f07>[br_com_filter.c(494)br_rule_add] ADD ports[2]' filter, group_key[5]
+br0: port 3(eth3) entered blocking state
+br0: port 3(eth3) entered disabled state
+device eth3 entered promiscuous mode
+051 mode_eth_2p5gbase_x_cfg
+end of 051 mode_eth_2p5gbase_x_cfg
+phy_051 stable ok
+[wait_time:0ms]phy_051 stable:0x1, pll_lock:0x1, reg_val:0xf80007
+cur 1 phy  serdes_mode : 0x3, last serdes_mode0 : 0xc, last serdes_mode1 : 0xc
+enter eth pll cfg 
+mode_eth_2p5gbase_x_cfg
+IPv6: ADDRCONF(NETDEV_CHANGE): eth0: link becomes ready
+com pll lock failed!
+serdes init failed because the pll or cdr is not lock
+xmac_mode_set 1 xmac_id 1, serdes_mode 3, speed 4, duplex 1
+mac 5 phy status changed: 2.5G full-duplex
+UNSUPPORT mgmt frame type mask: 0x800 for intf wlan0
+UNSUPPORT mgmt frame type mask: 0x5 for intf wlan0
+Init: BSS0 PhyMode=8
+Init: BSS1 PhyMode=8
+Init: BSS2 PhyMode=8
+Init: BSS3 PhyMode=8
+wlan_config_set_eht_tx_nss: cfg tx_nss = 2
+wlan_config_set_eht_tx_nss: cfg tx_nss = 2
+wlan_config_set_eht_tx_nss: cfg tx_nss = 2
+wlan_config_set_eht_tx_nss: cfg tx_nss = 2
+wlan_config_set_eht_rx_nss: cfg rx_nss = 2
+wlan_config_set_eht_rx_nss: cfg rx_nss = 2
+wlan_config_set_eht_rx_nss: cfg rx_nss = 2
+wlan_config_set_eht_rx_nss: cfg rx_nss = 2
+Line.1154 - AP Band0(MBSS0) ==> wlan_config_set_nsep_priority_access: cfg nsep_priority_access_enable = 1
+Line.1176 - AP Band0(MBSS0) ==> wlan_config_set_eht_om_ctrl: cfg eht_om_ctrl_enable = 1
+Line.1201 - AP Band0(MBSS0) ==> wlan_config_set_eht_txop_sharing_trigger: cfg txop_sharing_trigger_enable = 0
+Line.1443 - AP Band0(MBSS0) ==> wlan_config_set_eht_bw: cfg bw = 0
+wlan_config_set_eht_bw: cfg bw = 0
+wlan_config_set_eht_bw: cfg bw = 0
+wlan_config_set_eht_bw: cfg bw = 0
+not support!
+WOE0 Enabled!!!
+WOE2 Enabled!!!
+wlan_config_set_eht_tx_nss: cfg tx_nss = 2
+wlan_config_set_eht_rx_nss: cfg rx_nss = 2
+wlan_config_set_eht_tx_nss: cfg tx_nss = 2
+wlan_config_set_eht_rx_nss: cfg rx_nss = 2
+wlan_config_set_eht_tx_nss: cfg tx_nss = 2
+wlan_config_set_eht_rx_nss: cfg rx_nss = 2
+wlan_config_set_eht_tx_nss: cfg tx_nss = 2
+wlan_config_set_eht_rx_nss: cfg rx_nss = 2
+---> physical_device_thread_init()
+---> physical_device_thread_queue_init()
+- physical_device_thread_queue_init()
+physical_device_thread_init(356): task_name is DeviceTask_0
+- physical_device_thread_init(): status=0!
+wlan_config_set_eht_bw: cfg bw = 0
+wlan_config_set_eht_tx_nss: cfg tx_nss = 2
+wlan_config_set_eht_rx_nss: cfg rx_nss = 2
+mt7992 0000:01:00.0: connac_if_config_phy(): update channel to 6
+===> netdev(14) (wlan0)
+        entry(wlan0) is not in any mld, (grp_idx:0)
+[wlan_cspkernel] [wlan_netdev_event(1291)] : wlan0(NETDEV_UP)!
+11R disabled in driver
+===> netdev(14) (wlan0)
+        entry(wlan0) is not in any mld, (grp_idx:0)
+hard_acc_proc wlan0 already registeredSet_Bh_Bss_Proc wlan0 bandIdx = 0 ,DevOwnRole 0x20
+Set_Fh_Bss_Proc wlan0 wdev->MAPCfg.DevOwnRole 0x20
+phymode can not changed!
+configure(wlan0)bVLAN_Tag=1
+LegacyDevVlanParamProcessed()Done!
+LegacyDevVlanParamProcessed()Done!
+configure(wlan0)VLAN_VLAN_Policy_RX=2
+LegacyDevVlanParamProcessed()Done!
+(wlan0) command: create:group=0,addr=02:00:00:00:00:07
+(wlan0) command: tsfrlink:addr=02:00:00:00:00:07
+netif_flag_ioctl_handler: dev[wlan1] not find
+netif_flag_ioctl_handler: dev[wlan2] not find
+netif_flag_ioctl_handler: dev[wlan3] not find
+000000070000001f07>[br_com_index.c(112)br_port_renew_i] netdevice[wlan0] is not a port
+000000070000001f07>[br_com_filter.c(494)br_rule_add] ADD ports[3]' filter, group_key[6]
+br0: port 4(wlan0) entered blocking state
+br0: port 4(wlan0) entered disabled state
+device wlan0 entered promiscuous mode
+br0: port 4(wlan0) entered blocking state
+br0: port 4(wlan0) entered forwarding state
+wlan_config_set_eht_bw: cfg bw = 0
+wlan_config_set_eht_tx_nss: cfg tx_nss = 2
+wlan_config_set_eht_rx_nss: cfg rx_nss = 2
+===> netdev(20) (wlan3)
+        entry(wlan3) is not in any mld, (grp_idx:0)
+[wlan_cspkernel] [wlan_netdev_event(1291)] : wlan3(NETDEV_UP)!
+UNSUPPORT mgmt frame type mask: 0x5 for intf wlan3
+UNSUPPORT mgmt frame type mask: 0x800 for intf wlan3
+UNSUPPORT mgmt frame type mask: 0x800 for intf wlan3
+UNSUPPORT mgmt frame type mask: 0x5 for intf wlan3
+11R disabled in driver
+===> netdev(20) (wlan3)
+        entry(wlan3) is not in any mld, (grp_idx:0)
+hard_acc_proc wlan3 already registeredSet_Bh_Bss_Proc wlan3 bandIdx = 0 ,DevOwnRole 0x60
+Set_Fh_Bss_Proc wlan3 wdev->MAPCfg.DevOwnRole 0x60
+phymode can not changed!
+configure(wlan3)bVLAN_Tag=1
+LegacyDevVlanParamProcessed()Done!
+LegacyDevVlanParamProcessed()Done!
+LegacyDevVlanParamProcessed()Done!
+(wlan3) command: create:group=0,addr=02:00:00:00:00:0a
+(wlan3) command: tsfrlink:addr=02:00:00:00:00:0a
+netif_flag_ioctl_handler: dev[wlan1] not find
+netif_flag_ioctl_handler: dev[wlan2] not find
+000000070000001f07>[br_com_index.c(112)br_port_renew_i] netdevice[wlan3] is not a port
+000000070000001f07>[br_com_filter.c(494)br_rule_add] ADD ports[6]' filter, group_key[7]
+br0: port 5(wlan3) entered blocking state
+br0: port 5(wlan3) entered disabled state
+device wlan3 entered promiscuous mode
+br0: port 5(wlan3) entered blocking state
+br0: port 5(wlan3) entered forwarding state
+configure(apcli0)bVLAN_Tag=1
+LegacyDevVlanParamProcessed()Done!
+LegacyDevVlanParamProcessed()Done!
+LegacyDevVlanParamProcessed()Done!
+UNSUPPORT mgmt frame type mask: 0x800 for intf wlan4
+UNSUPPORT mgmt frame type mask: 0x5 for intf wlan4
+Init: BSS0 PhyMode=1201
+Init: BSS1 PhyMode=1201
+Init: BSS2 PhyMode=1201
+Init: BSS3 PhyMode=1201
+wlan_config_set_eht_tx_nss: cfg tx_nss = 3
+wlan_config_set_eht_tx_nss: cfg tx_nss = 3
+wlan_config_set_eht_tx_nss: cfg tx_nss = 3
+wlan_config_set_eht_tx_nss: cfg tx_nss = 3
+wlan_config_set_eht_rx_nss: cfg rx_nss = 3
+wlan_config_set_eht_rx_nss: cfg rx_nss = 3
+wlan_config_set_eht_rx_nss: cfg rx_nss = 3
+wlan_config_set_eht_rx_nss: cfg rx_nss = 3
+Line.1154 - AP Band1(MBSS0) ==> wlan_config_set_nsep_priority_access: cfg nsep_priority_access_enable = 1
+Line.1176 - AP Band1(MBSS0) ==> wlan_config_set_eht_om_ctrl: cfg eht_om_ctrl_enable = 1
+Line.1201 - AP Band1(MBSS0) ==> wlan_config_set_eht_txop_sharing_trigger: cfg txop_sharing_trigger_enable = 0
+Line.1443 - AP Band1(MBSS0) ==> wlan_config_set_eht_bw: cfg bw = 3
+wlan_config_set_eht_bw: cfg bw = 3
+wlan_config_set_eht_bw: cfg bw = 3
+wlan_config_set_eht_bw: cfg bw = 3
+wlan_config_set_eht_tx_nss: cfg tx_nss = 3
+wlan_config_set_eht_rx_nss: cfg rx_nss = 3
+wlan_config_set_eht_tx_nss: cfg tx_nss = 3
+wlan_config_set_eht_rx_nss: cfg rx_nss = 3
+wlan_config_set_eht_tx_nss: cfg tx_nss = 3
+wlan_config_set_eht_rx_nss: cfg rx_nss = 3
+wlan_config_set_eht_tx_nss: cfg tx_nss = 3
+wlan_config_set_eht_rx_nss: cfg rx_nss = 3
+wlan_config_set_eht_bw: cfg bw = 3
+wlan_config_set_eht_tx_nss: cfg tx_nss = 3
+wlan_config_set_eht_rx_nss: cfg rx_nss = 3
+zero-wait DFS Dedicated is not enabled
+mt7992 0000:01:00.0: connac_if_config_phy(): update channel to 48
+===> netdev(15) (wlan4)
+wlan_config_set_t2lm_nego_support: cfg t2lm_nego_support = 0
+wlan_config_set_emlsr_mr: cfg emlsr_mr = 0
+wlan_config_set_trans_to: cfg trans_to = 0
+wlan_config_set_eml_omn_en: cfg EML OMN enable = 0
+[wlan_cspkernel] [wlan_netdev_event(1291)] : wlan4(NETDEV_UP)!
+hard_acc_proc wlan4 already registeredSet_Bh_Bss_Proc wlan4 bandIdx = 1 ,DevOwnRole 0x20
+Set_Fh_Bss_Proc wlan4 wdev->MAPCfg.DevOwnRole 0x20
+phymode can not changed!
+configure(wlan4)bVLAN_Tag=1
+APMloVlanParamProcessed()Done!
+APMloVlanParamProcessed()Done!
+configure(wlan4)VLAN_VLAN_Policy_RX=2
+APMloVlanParamProcessed()Done!
+(wlan4) command: create:group=0,addr=02:00:00:00:00:08
+(wlan4) command: tsfrlink:addr=02:00:00:00:00:08
+        AP (wlan4) Add Link fail (grp=21), join SL
+wlan_config_set_t2lm_nego_support: cfg t2lm_nego_support = 1
+wlan_config_set_emlsr_mr: cfg emlsr_mr = 1
+wlan_config_set_trans_to: cfg trans_to = 0
+wlan_config_set_eml_omn_en: cfg EML OMN enable = 0
+netif_flag_ioctl_handler: dev[wlan5] not find
+netif_flag_ioctl_handler: dev[wlan6] not find
+netif_flag_ioctl_handler: dev[wlan7] not find
+000000070000001f07>[br_com_index.c(112)br_port_renew_i] netdevice[wlan4] is not a port
+000000070000001f07>[br_com_filter.c(494)br_rule_add] ADD ports[7]' filter, group_key[8]
+br0: port 6(wlan4) entered blocking state
+br0: port 6(wlan4) entered disabled state
+device wlan4 entered promiscuous mode
+br0: port 6(wlan4) entered blocking state
+br0: port 6(wlan4) entered forwarding state
+11R disabled in driver
+===> netdev(15) (wlan4)
+        entry(wlan4) has already affiliated with mld_grp(21)
+wlan_config_set_eht_bw: cfg bw = 3
+wlan_config_set_eht_tx_nss: cfg tx_nss = 3
+wlan_config_set_eht_rx_nss: cfg rx_nss = 3
+zero-wait DFS Dedicated is not enabled
+===> netdev(22) (wlan7)
+wlan_config_set_t2lm_nego_support: cfg t2lm_nego_support = 0
+wlan_config_set_emlsr_mr: cfg emlsr_mr = 0
+wlan_config_set_trans_to: cfg trans_to = 0
+wlan_config_set_eml_omn_en: cfg EML OMN enable = 0
+[wlan_cspkernel] [wlan_netdev_event(1291)] : wlan7(NETDEV_UP)!
+UNSUPPORT mgmt frame type mask: 0x5 for intf wlan7
+UNSUPPORT mgmt frame type mask: 0x800 for intf wlan7
+UNSUPPORT mgmt frame type mask: 0x800 for intf wlan7
+UNSUPPORT mgmt frame type mask: 0x5 for intf wlan7
+11R disabled in driver
+===> netdev(22) (wlan7)
+        entry(wlan7) has already affiliated with mld_grp(24)
+(wlan7) command: create:group=0,addr=02:00:00:00:00:0c
+(wlan7) command: tsfrlink:addr=02:00:00:00:00:0c
+        AP (wlan7) Add Link fail (grp=24), join SL
+wlan_config_set_t2lm_nego_support: cfg t2lm_nego_support = 1
+wlan_config_set_emlsr_mr: cfg emlsr_mr = 1
+wlan_config_set_trans_to: cfg trans_to = 0
+wlan_config_set_eml_omn_en: cfg EML OMN enable = 0
+netif_flag_ioctl_handler: dev[wlan5] not find
+netif_flag_ioctl_handler: dev[wlan6] not find
+000000070000001f07>[br_com_index.c(112)br_port_renew_i] netdevice[wlan7] is not a port
+000000070000001f07>[br_com_filter.c(494)br_rule_add] ADD ports[10]' filter, group_key[9]
+br0: port 7(wlan7) entered blocking state
+br0: port 7(wlan7) entered disabled state
+device wlan7 entered promiscuous mode
+br0: port 7(wlan7) entered blocking state
+br0: port 7(wlan7) entered forwarding state
+configure(apcli1)bVLAN_Tag=1
+LegacyDevVlanParamProcessed()Done!
+LegacyDevVlanParamProcessed()Done!
+LegacyDevVlanParamProcessed()Done!
+051 mode_eth_2p5gbase_x_cfg
+end of 051 mode_eth_2p5gbase_x_cfg
+phy_051 stable ok
+[wait_time:0ms]phy_051 stable:0x1, pll_lock:0x1, reg_val:0xf80007
+cur 0 phy  serdes_mode : 0x3, last serdes_mode0 : 0xc, last serdes_mode1 : 0xc
+mode_eth_2p5gbase_x_cfg
+exit uni_serdes_mode_set 
+uni serdes init succeed
+xmac_mode_set 1 xmac_id 0, serdes_mode 3, speed 4, duplex 1
+mac 4 phy status changed: 2.5G full-duplex
+IPv6: ADDRCONF(NETDEV_CHANGE): eth1: link becomes ready
+br0: port 1(eth1) entered blocking state
+br0: port 1(eth1) entered forwarding state
+tr_entry->PortSecured = 2
+tr_entry->PortSecured = 2
+tm_port_egress_traffic_sharp_set fail
+zte_api_sw_port_set_port_ratelimit port:(16) direct:(1) enable:(0) rate:(0 kpbs) ifgMode:(1)
+tm_port_egress_traffic_sharp_set fail
+zte_api_sw_port_set_port_ratelimit port:(17) direct:(1) enable:(0) rate:(0 kpbs) ifgMode:(1)
+tr_entry->PortSecured = 2
+/ # 
+echo === PHTEST_HELP ===; phtest 2>&1; which ethswctl ethtool mii-tool 2>&1
+=== PHTEST_HELP ===
+usage:
+
+phtest mdio read  [phy] [reg]
+phtest mdio extread  [phy] [devad] [reg]
+phtest mdio write [phy] [reg] [data]
+phtest mdio extwrite [phy] [devad] [reg] [data]
+phtest spi read  [bus] [cs] [data]
+phtest spi write [bus] [cs] [data]
+phtest i2c read  [slave] [reg] [len]
+phtest i2c write [slave] [reg] [data]
+phtest gpio get  [gpio_num]
+phtest gpio set [gpio_num] [data]
+phtest mdio1 read  [phy] [reg]
+phtest mdio1 extread  [phy] [devad] [reg]
+phtest mdio1 write [phy] [reg] [data]
+phtest mdio1 extwrite [phy] [devad] [reg] [data]
+phtest ponmac set [data]
+phtest serdes set [data]
+phtest wanport set [data]
+phtest cpufreq set [data]
+phtest cpufreq get 
+
+
+/ # 
+echo === MDIO_SCAN ===; for i in 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 29; d
+
+o v1=$(phtest mdio read $i 2 2>/dev/null); v2=$(phtest mdio read $i 3 2>/dev/nul
+
+l); echo "phy $i: $v1 $v2"; done
+=== MDIO_SCAN ===
+phy 0:  
+phy 1:  
+phy 2:  
+phy 3:  
+phy 4:  
+phy 5:  
+phy 6:  
+phy 7:  
+phy 8:  
+phy 9:  
+phy 10:  
+phy 11:  
+phy 12:  
+phy 13:  
+phy 14:  
+phy 15:  
+phy 29:  
+/ # 

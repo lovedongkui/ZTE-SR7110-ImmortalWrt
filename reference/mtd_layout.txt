@@ -1,0 +1,12 @@
+dev:    size   erasesize  name
+mtd0: 08000000 00020000 "whole flash"
+mtd1: 00100000 00020000 "bootloader"
+mtd2: 00100000 00020000 "tags"
+mtd3: 00200000 00020000 "wifi"
+mtd4: 00200000 00020000 "usercfg"
+mtd5: 00200000 00020000 "defcfg"
+mtd6: 02d00000 00020000 "kernel1"
+mtd7: 02d00000 00020000 "kernel2"
+mtd8: 01ca0000 00020000 "rootfs1"
+mtd9: 02d00000 00020000 "rootfs2"
+mtd10: 01e00000 00020000 "Plugin"
