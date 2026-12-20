@@ -2,24 +2,21 @@
 'require baseclass';
 'require fs';
 'require network';
-'require poll';
 'require rpc';
 'require ui';
 
+/* returns per odhcp6c active interface JSON like:
+{"result":{"eth1":{"dhcp_solicit":3,"dhcp_advertise":3,"dhcp_request":3,...}}} */
 const callOdhcp6cStats = rpc.declare({
 	object: 'luci',
 	method: 'getOdhcp6cStats',
 	expect: { '': {} },
 });
 
-const callDeviceStatus = rpc.declare({
-	object: 'network.device',
-	method: 'status',
-	params: ['name'],
-	expect: { '': {} },
+const callOnlineUsers = rpc.declare({
+	object: 'luci',
+	method: 'getOnlineUsers',
 });
-
-var callOnlineUsers = rpc.declare({ object: 'luci', method: 'getOnlineUsers' });
 
 function progressbar(value, max, byte) {
 	const vn = parseInt(value) || 0;
@@ -27,8 +24,11 @@ function progressbar(value, max, byte) {
 	const fv = byte ? String.format('%1024.2mB', value) : value;
 	const fm = byte ? String.format('%1024.2mB', max) : max;
 	const pc = Math.floor((100 / mn) * vn);
-	return E('div', { 'class': 'cbi-progressbar', 'title': '%s / %s (%d%%)'.format(fv, fm, pc) },
-		E('div', { 'style': 'width:%.2f%%'.format(pc) }));
+
+	return E('div', {
+		'class': 'cbi-progressbar',
+		'title': '%s / %s (%d%%)'.format(fv, fm, pc)
+	}, E('div', { 'style': 'width:%.2f%%'.format(pc) }));
 }
 
 function renderbox(ifc, ipv6, dhcpv6_stats) {
@@ -68,10 +68,20 @@ function renderbox(ifc, ipv6, dhcpv6_stats) {
 				_('Connected'), (uptime > 0) ? '%t'.format(uptime) : null,
 				...addDhcpv6Stats(),
 			]),
-			E('div', {}, renderBadge(L.resource('icons/%s.svg').format(dev ? dev.getType() : 'ethernet_disabled'),
-				null, _('Device'), dev ? dev.getI18n() : '-', _('MAC address'), dev?.getMAC()))
+			E('div', {}, renderBadge(
+				L.resource('icons/%s.svg').format(dev ? dev.getType() : 'ethernet_disabled'), null,
+				_('Device'), dev ? dev.getI18n() : '-',
+				_('MAC address'), dev?.getMAC()))
 		])
 	]);
+}
+
+function formatRate(mbps) {
+	if (mbps == null || !Number.isFinite(mbps))
+		return '-';
+	if (mbps < 1)
+		return '%.0f Kbps'.format(mbps * 1000);
+	return '%.2f Mbps'.format(mbps);
 }
 
 return baseclass.extend({
@@ -116,24 +126,32 @@ return baseclass.extend({
 		if (value != null)
 			value = Number.isFinite(value) ? Math.max(0, value) : null;
 		const percent = value != null ? Math.max(0, value / capacity * 100) : 0;
-		return E('div', {
-			'class': 'cbi-progressbar',
-			'title': value != null ? '%.2f Mbps / %s Gbps (%.1f%%)'.format(value, capacity / 1000, percent)
-				: '- / %s Gbps'.format(capacity / 1000)
-		}, E('div', { 'style': 'width:%.2f%%'.format(Math.min(100, percent)) }));
+		const label = value != null
+			? '%s / %s Gbps (%.1f%%)'.format(formatRate(value), capacity / 1000, percent)
+			: '- / %s Gbps'.format(capacity / 1000);
+
+		return E('div', { 'style': 'display:flex;align-items:center;gap:8px' }, [
+			E('div', {
+				'class': 'cbi-progressbar',
+				'style': 'flex:1 1 auto',
+				'title': label
+			}, E('div', { 'style': 'width:%.2f%%'.format(Math.min(100, percent)) })),
+			E('span', {
+				'style': 'min-width:6.5em;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap'
+			}, formatRate(value))
+		]);
 	},
 
-	wanRates(devices, now, liveStats) {
+	wanRates(devices, now) {
 		const previous = this.wanSamples || new Map();
 		const samples = new Map();
 		let download = 0, upload = 0, ready = true;
 
 		for (const dev of devices.values()) {
 			const name = dev.getName();
-			const live = liveStats ? liveStats.get(name) : null;
 			const sample = {
-				rx: live ? live.rx : dev.getRXBytes(),
-				tx: live ? live.tx : dev.getTXBytes(),
+				rx: Number(dev.getRXBytes()),
+				tx: Number(dev.getTXBytes()),
 				time: now
 			};
 			const old = previous.get(name);
@@ -166,61 +184,25 @@ return baseclass.extend({
 		const devices = this.wanDevices([...wan_nets, ...wan6_nets]);
 		const [download, upload] = this.wanRates(devices, performance.now());
 		const capacity = this.wanCapacity(devices);
-
-		const els = {};
-		const mkrow = (label, el) => E('tr', { 'class': 'tr' }, [
-			E('td', { 'class': 'td left', 'width': '33%' }, label),
-			E('td', { 'class': 'td left' }, el)
-		]);
-
-		els.ct = E('span', {}, ct_max ? '' : '?');
-		els.users = E('span', {}, String(onlineusers?.onlineusers ?? '?'));
-		els.up = E('span', {}, this.bandwidthBar(upload, capacity));
-		els.down = E('span', {}, this.bandwidthBar(download, capacity));
-		this._els = els;
-		this._capacity = capacity;
-		this._ctMax = ct_max;
-		if (ct_max)
-			els.ct.replaceChildren(progressbar(ct_count, ct_max));
-
-		const ctstatus = E('table', { 'class': 'table' }, [
-			mkrow(_('Active Connections'), ct_max ? els.ct : null),
-			mkrow(_('Online Users'), els.users),
-			mkrow(_('Total upload bandwidth'), els.up),
-			mkrow(_('Total download bandwidth'), els.down)
-		]);
+		const fields = [
+			[_('Active Connections'), ct_max ? progressbar(ct_count, ct_max) : null],
+			[_('Online Users'), onlineusers?.onlineusers],
+			[_('Total upload bandwidth'), this.bandwidthBar(upload, capacity)],
+			[_('Total download bandwidth'), this.bandwidthBar(download, capacity)]
+		];
+		const ctstatus = E('table', { 'class': 'table' }, fields.map(([label, value]) =>
+			E('tr', { 'class': 'tr' }, [
+				E('td', { 'class': 'td left', 'width': '33%' }, label),
+				E('td', { 'class': 'td left' }, value ?? '?')
+			])));
 
 		const netstatus = E('div', { 'class': 'network-status-table' });
+
 		for (const wan_net of wan_nets)
 			netstatus.appendChild(renderbox(wan_net, false));
+
 		for (const wan6_net of wan6_nets)
 			netstatus.appendChild(renderbox(wan6_net, true, dhcpv6_stats?.result));
-
-		const devNames = Array.from(devices.keys());
-		poll.add(L.bind(function() {
-			if (!els.up.isConnected)
-				return Promise.resolve();
-			return Promise.all([
-				fs.trimmed('/proc/sys/net/netfilter/nf_conntrack_count'),
-				L.resolveDefault(callOnlineUsers(), {}),
-				Promise.all(devNames.map(name =>
-					L.resolveDefault(callDeviceStatus(name), null)))
-			]).then(L.bind(function([ct, users, statsList]) {
-				const liveStats = new Map();
-				for (let i = 0; i < devNames.length; i++) {
-					const st = statsList[i]?.statistics;
-					if (st)
-						liveStats.set(devNames[i], { rx: Number(st.rx_bytes), tx: Number(st.tx_bytes) });
-				}
-				const now = performance.now();
-				const [dl, ul] = this.wanRates(devices, now, liveStats);
-				els.users.replaceChildren(String(users?.onlineusers ?? '?'));
-				els.up.replaceChildren(this.bandwidthBar(ul, this._capacity));
-				els.down.replaceChildren(this.bandwidthBar(dl, this._capacity));
-				if (this._ctMax)
-					els.ct.replaceChildren(progressbar(ct, this._ctMax));
-			}, this));
-		}, this), 3);
 
 		return E([netstatus, ctstatus]);
 	}
