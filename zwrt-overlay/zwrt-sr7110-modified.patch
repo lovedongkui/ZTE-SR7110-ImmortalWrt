@@ -206,7 +206,7 @@ index 39ec062..a9b3c4f 100644
 +	npu-qos sqm-npu-policy luci-app-zte-sqm luci-i18n-zte-sqm-zh-cn \
 +	kmod-gpio-button-hotplug kmod-zte-direct-ge kmod-mt7996e kmod-mt7992-firmware kmod-mt7992-23-firmware wpad-mbedtls \
 +	dnsmasq-full ip-full firewall4 nftables-json iperf3 \
-+	luci-base luci-mod-admin-full luci-app-firewall luci-theme-bootstrap luci-theme-design \
++	luci-base luci-mod-admin-full luci-app-firewall luci-theme-bootstrap \
 +	luci-proto-ipv6 luci-proto-ppp ppp ppp-mod-pppoe \
 +	odhcp6c odhcpd-ipv6only uhttpd uhttpd-mod-ubus openssh-sftp-server \
 +	nlbwmon luci-app-nlbwmon luci-i18n-nlbwmon-zh-cn luci-lib-chartjs
