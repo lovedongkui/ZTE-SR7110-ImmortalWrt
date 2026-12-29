@@ -241,6 +241,37 @@ index 364e96b..f2b8d3c 100644
  +		return -ENODEV;
  +
  +	data = of_get_property(of_chosen, "versioninfo", &len);
+diff --git a/target/linux/zte/patches-7.3/240-phy-zx279133-serdes.patch b/target/linux/zte/patches-7.3/240-phy-zx279133-serdes.patch
+index f15c0ab..e9253bc 100644
+--- a/target/linux/zte/patches-7.3/240-phy-zx279133-serdes.patch
++++ b/target/linux/zte/patches-7.3/240-phy-zx279133-serdes.patch
+@@ -252,7 +252,7 @@ Subject: [PATCH] phy: zte: add ZX279133 PON and UNI SerDes (10G / 2500Base-X / S
+ +obj-$(CONFIG_PHY_ZX279133_PON_SERDES) += phy-zx279133-pon-serdes.o
+ --- /dev/null
+ +++ b/drivers/phy/zte/phy-zx279133-pon-serdes.c
+-@@ -0,0 +1,447 @@
++@@ -0,0 +1,451 @@
+ +// SPDX-License-Identifier: GPL-2.0-only
+ +
+ +#include <linux/bitfield.h>
+@@ -545,10 +545,14 @@ Subject: [PATCH] phy: zte: add ZX279133 PON and UNI SerDes (10G / 2500Base-X / S
+ +				 val, val & ZX279133_PON_SERDES_PLL_LOCK,
+ +				 ZX279133_PON_SERDES_POLL_US,
+ +				 ZX279133_PON_SERDES_LOCK_TIMEOUT_US);
+-+	if (ret)
+++	if (ret) {
+ +		dev_warn(priv->dev,
+-+			 "common PLL status did not assert in %s mode\n",
+-+			 zx279133_pon_serdes_mode_name(priv->interface));
+++			 "common PLL status did not assert in %s mode (status %#x)\n",
+++			 zx279133_pon_serdes_mode_name(priv->interface), val);
+++		priv->powered = true;
+++		ret = 0;
+++		goto out_unlock;
+++	}
+ +
+ +	val = readl(priv->serdes + ZX279133_PON_SERDES_RX_STATUS);
+ +	if (!(val & ZX279133_PON_SERDES_RX_LOS)) {
 diff --git a/target/linux/zte/patches-7.3/242-pci-zx279133-pcie.patch b/target/linux/zte/patches-7.3/242-pci-zx279133-pcie.patch
 index 09d50c0..5d0300c 100644
 --- a/target/linux/zte/patches-7.3/242-pci-zx279133-pcie.patch

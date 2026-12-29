@@ -9,11 +9,9 @@
  *           Plugin @ 0x6200000 (30 MiB)
  *  - Wi-Fi: MediaTek MT7992 (PCIe0 @ 0x15200000, Gen3 x2, 0000:01:00.0 pci14c3,7992)
  *           7680-byte EEPROM extracted from mtd3_wifi.bin JFFS2 "caldata"
- *  - Wired: 2x 2.5G ZX279051 PHYs (xmac_4 / uni_serdes -> eth1, xmac_5 / pon_serdes -> eth0,
- *           both phy_id=0x1) + 2x 1G internal GEPHYs (SMAC1/0xb -> eth2, SMAC2/0xc -> eth3).
- *           NOTE: Initial bring-up brings up XMAC0 (2.5G ZX279051 @ mdio1 phy1) +
- *           GEPHY LAN2/LAN3 (SMAC1/2) + MT7992 Wi-Fi 7. Dual-XMAC (XMAC1 second 2.5G)
- *           can be enabled after verifying first boot.
+ *  - Wired: 2x 2.5G ZX279051 PHYs (XMAC1 / pon_serdes / mdio1:01 -> wan,
+ *           XMAC0 / uni_serdes / mdio0:01 -> lan1) + 2x 1G internal GEPHYs
+ *           (SMAC1 / mdio0:0b -> lan2, SMAC2 / mdio0:0c -> lan3).
  *  - LEDs:  GPIO 2, 5, 6 (gpio0 pins 2, 5, 6 from stock LedGpioInit)
  *  - Keys:  GPIO 0 (Reset), GPIO 13 (Mesh/WPS) (from stock KeyGpioInit)
  */

@@ -200,7 +200,7 @@
  }
 --- a/drivers/net/ethernet/zte/zx279133-mac.c
 +++ b/drivers/net/ethernet/zte/zx279133-mac.c
-@@ -1122,3 +1122,132 @@
+@@ -1122,3 +1122,157 @@
  	.mac_disable_tx_lpi = zx279133_mac_disable_tx_lpi,
  	.mac_enable_tx_lpi = zx279133_mac_enable_tx_lpi,
  };
@@ -285,11 +285,36 @@
 +	writel(value & ~mask, reset);
 +	usleep_range(1718, 1818);
 +	writel(value | mask, reset);
++	mdiodev_c45_modify(eth->sec_xpcs_mdiodev, MDIO_MMD_VEND2, MII_BMCR,
++		BMCR_ANENABLE, 0);
++	mdiodev_c45_modify(eth->sec_xpcs_mdiodev, MDIO_MMD_VEND2, ZX279133_XPCS_VR_MII_AN_CTRL,
++		ZX279133_XPCS_AN_INTR_EN | ZX279133_XPCS_SGMII_LINK_STS, 0);
++	mdiodev_c45_modify(eth->sec_xpcs_mdiodev, MDIO_MMD_VEND2, ZX279133_XPCS_VR_MII_DIG_CTRL1,
++		ZX279133_XPCS_MAC_AUTO_SW | ZX279133_XPCS_2G5_EN, 0);
++	mdiodev_c45_modify(eth->sec_xpcs_mdiodev, MDIO_MMD_PCS, ZX279133_XPCS_VR_XS_PCS_DIG_CTRL1,
++		ZX279133_XPCS_2G5_EN, 0);
 +	mdiodev_c45_write(eth->sec_xpcs_mdiodev, MDIO_MMD_PCS, 7, want_iface == PHY_INTERFACE_MODE_2500BASEX ? 0x0e : 1);
++	if (want_iface == PHY_INTERFACE_MODE_SGMII)
++		mdiodev_c45_modify(eth->sec_xpcs_mdiodev, MDIO_MMD_PCS, ZX279133_XPCS_VR_XS_PCS_XAUI_CTRL, BIT(0), 0);
 +	mdiodev_c45_modify(eth->sec_xpcs_mdiodev, MDIO_MMD_PMAPMD, MII_BMCR, ZX279133_XPCS_SPEED_SEL, 0);
++	mdiodev_c45_modify(eth->sec_xpcs_mdiodev, MDIO_MMD_PCS, MII_BMCR, ZX279133_XPCS_SPEED_SEL, 0);
++	if (want_iface == PHY_INTERFACE_MODE_SGMII) {
++		mdiodev_c45_modify(eth->sec_xpcs_mdiodev, MDIO_MMD_VEND2, MII_BMCR,
++			ZX279133_XPCS_SR_MII_SPEED_MASK, BIT(6));
++		mdiodev_c45_modify(eth->sec_xpcs_mdiodev, MDIO_MMD_VEND2, MII_BMCR,
++			ZX279133_XPCS_DUPLEX, ZX279133_XPCS_DUPLEX);
++	}
++	read_poll_timeout(mdiodev_c45_read, value,
++		value < 0 || FIELD_GET(ZX279133_XPCS_PSEQ_MASK, value) == ZX279133_XPCS_PSEQ_IDLE,
++		859, 20000, false, eth->sec_xpcs_mdiodev, MDIO_MMD_PCS, ZX279133_XPCS_VR_XS_PCS_DIG_STS);
 +	mdiodev_c45_modify(eth->sec_xpcs_mdiodev, MDIO_MMD_PMAPMD, MII_BMCR, ZX279133_XPCS_LOW_POWER, ZX279133_XPCS_LOW_POWER);
-+	usleep_range(859, 959);
++	read_poll_timeout(mdiodev_c45_read, value,
++		value < 0 || FIELD_GET(ZX279133_XPCS_PSEQ_MASK, value) != ZX279133_XPCS_PSEQ_IDLE,
++		859, 859 * 400, true, eth->sec_xpcs_mdiodev, MDIO_MMD_PCS, ZX279133_XPCS_VR_XS_PCS_DIG_STS);
 +	mdiodev_c45_modify(eth->sec_xpcs_mdiodev, MDIO_MMD_PMAPMD, MII_BMCR, ZX279133_XPCS_LOW_POWER, 0);
++	read_poll_timeout(mdiodev_c45_read, value,
++		value < 0 || FIELD_GET(ZX279133_XPCS_PSEQ_MASK, value) == ZX279133_XPCS_PSEQ_IDLE,
++		859, 50000, false, eth->sec_xpcs_mdiodev, MDIO_MMD_PCS, ZX279133_XPCS_VR_XS_PCS_DIG_STS);
 +	mdiodev_c45_modify(eth->sec_xpcs_mdiodev, MDIO_MMD_VEND2, MII_BMCR,
 +		BMCR_ANENABLE | BMCR_SPEED1000 | BMCR_SPEED100 | BMCR_FULLDPLX,
 +		(want_iface == PHY_INTERFACE_MODE_2500BASEX ? BMCR_SPEED1000 : (speed == SPEED_1000 ? BMCR_SPEED1000 : speed == SPEED_100 ? BMCR_SPEED100 : 0)) |
@@ -321,9 +346,9 @@
 +	writel(1, eth->base + zx279133_sec_xmac_sopc_send_reg(eth));
 +	zx279133_sec_xmac_set_enabled(eth, true);
 +	if (want_iface == PHY_INTERFACE_MODE_SGMII) {
-+		u16 bmcr = (speed == SPEED_1000 ? BMCR_SPEED1000 : (speed == SPEED_100 ? BMCR_SPEED100 : 0)) | (duplex == DUPLEX_HALF ? 0 : BMCR_FULLDPLX) | BMCR_ANENABLE;
-+		mdiodev_c45_write(eth->sec_xpcs_mdiodev, MDIO_MMD_VEND2, ZX279133_XPCS_VR_MII_AN_CTRL, ZX279133_XPCS_AN_INTR_EN | ZX279133_XPCS_SGMII_LINK_STS | FIELD_PREP(ZX279133_XPCS_PCS_MODE_MASK, 2));
-+		mdiodev_c45_write(eth->sec_xpcs_mdiodev, MDIO_MMD_VEND2, ZX279133_XPCS_VR_MII_DIG_CTRL1, 0x2000 | ZX279133_XPCS_MAC_AUTO_SW);
++		u16 bmcr = (speed == SPEED_1000 ? BMCR_SPEED1000 : (speed == SPEED_100 ? BMCR_SPEED100 : 0)) | (duplex == DUPLEX_HALF ? 0 : BMCR_FULLDPLX);
++		mdiodev_c45_write(eth->sec_xpcs_mdiodev, MDIO_MMD_VEND2, ZX279133_XPCS_VR_MII_AN_CTRL, ZX279133_XPCS_SGMII_LINK_STS | FIELD_PREP(ZX279133_XPCS_PCS_MODE_MASK, 2));
++		mdiodev_c45_write(eth->sec_xpcs_mdiodev, MDIO_MMD_VEND2, ZX279133_XPCS_VR_MII_DIG_CTRL1, 0x2000);
 +		mdiodev_c45_write(eth->sec_xpcs_mdiodev, MDIO_MMD_VEND2, MII_BMCR, bmcr);
 +	}
 +	zx279133_nppt_gate_put(eth, gate);

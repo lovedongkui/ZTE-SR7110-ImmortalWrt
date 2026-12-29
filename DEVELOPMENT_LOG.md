@@ -56,12 +56,22 @@
 - **界面主题与最终校验**：回归默认 `luci-theme-bootstrap` 主题（移除 `luci-theme-design`）；干净全量重编并核验 `.manifest` 包含全部关键驱动与包（`kmod-mt7992-firmware`、`kmod-mt7992-23-firmware`、`zte-sr1010-shared-overlay`、`luci-app-zte-fwslot`、`nlbwmon`、`luci-app-nlbwmon`、`luci-i18n-nlbwmon-zh-cn`、`luci-lib-chartjs`、`rpcd-mod-luci`）。
 - **稳定性验证**：实机双槽升级后检查持久化日志，无 `panic`、`oops`、`OOM`、`segfault` 或 SerDes / XMAC / MT7992 异常，随后关闭持久化日志与临时定时重启任务，项目正式进入归档状态。
 
+### 阶段 6：社区反馈 2.5G 网口兼容性修复（2026-12-29）
+- **修复 `lan1`（`XMAC0`）`2500BASE-X ↔ SGMII`（1G/100M）切换缺陷**（`735-net-zx279133-sr7110-dual-2g5.patch`）：
+  - 对齐上游主 XMAC（`zx279133_xpcs_sgmii_quirk()`）：切换前清除 `BMCR_ANENABLE`、`AN_INTR_EN`、`SGMII_LINK_STS`、`MAC_AUTO_SW` 及 `VEND2`/`MDIO_MMD_PCS` 两侧的 `2G5_EN` 与 `SPEED_SEL`；
+  - `SGMII` 模式下清除 `VR_XS_PCS_XAUI_CTRL` `BIT(0)` 并设置 `SR_MII_SPEED_MASK = BIT(6)` 与 `FULLDPLX`；
+  - 在 `LOW_POWER` 复位脉冲前后增加 `PSEQ == Power_Good (4)` 状态轮询，替代固定 `usleep_range`；
+  - `SGMII`（1G/100M）模式下改为上游验证的 AN-disabled 路径（移除 `AN_INTR_EN`、`MAC_AUTO_SW` 与 `BMCR_ANENABLE`）。
+- **补充 `240-phy-zx279133-serdes.patch` PLL 告警放行**：当 `pon_serdes` PLL 状态位未及时置位时记录 `status` 并放行（跳过易超时的 `CDR` 校验），避免冷启动或空载时 `wan` SerDes 报错退出。
+- **清理 DTS 过时注释**：修正 `zx279133-sr7110.dts` 头部描述与实际 `XMAC1 (wan)` / `XMAC0 (lan1)` 映射一致。
+- **说明**：上述修复针对公版固件重编并推送；硬件批次若采用不同 2.5G PHY 型号或 MDIO 地址仍需按实际 `dmesg` 调整 DTS。
+
 ---
 
 ## 三、最终公版固件信息
 
 - 文件：`firmware/sr7110-immortalwrt-25.12-sysupgrade.bin`
-- SHA-256：`7ea3b294794d5e21156479acaa52d3bb7ec16bd63e307cd9ced3659701e1269b`
+- SHA-256：`b2497f7ef29a3de5995ced17753aba0a4848657fcfd48bb1f010fdc769de3988`
 - 编译基线：`fxfall/ZWRT`（`master` @ `7e5ef9dd`）+ `zwrt-overlay/` + `zwrt-overlay/luci-patches/30_network.js`
 
 ---
