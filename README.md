@@ -73,6 +73,28 @@ sysupgrade /tmp/sr7110-immortalwrt-25.12-sysupgrade.bin
 
 > **说明**：关闭软件/硬件流量分载后，内核 `flowtable` 为空，状态概览页「在线主机」表格中的每台设备实时速率和加速总流量（`luci.client-traffic`）会显示为 `-`（属于上游机制限制，非固件故障）。此时仍可在 **服务 → 带宽监控（`nlbwmon`）** 查看各设备累积流量统计，或在网络概览区查看 `wan` 口总上传/下载实时速率条。
 
+### 4. TTL 串口救砖说明（双槽回退）
+SR7110 支持双系统槽位（Slot 0 `0x800000` / Slot 1 `0x3500000`，每槽大小 `0x2d00000`）。如果刷入的新槽位无法正常启动，只需用 TTL 串口擦除坏槽即可自动回退到另一正常槽位：
+
+1. **连接串口**：将 USB 转 TTL 模块按 `TX→RX`、`RX→TX`、`GND→GND`（**不要接 VCC**）连接到路由器串口焊盘，电脑端使用仓库自带脚本打开终端（115200 8N1）：
+   ```sh
+   python3 tools/uart.py /dev/ttyUSB0 115200
+   ```
+   （Windows 用户可将 `/dev/ttyUSB0` 替换为对应 `COM` 口，或使用 PuTTY / MobaXterm。）
+2. **进入 U-Boot 命令行**：给路由器重新上电，在串口看到 `*** Press 1 means entering boot mode ***` 提示时立即按 `1` 进入 Boot Mode（若提示输入密码，请输入你本机原厂对应的 Boot Mode 密码；已刷入本仓库编译固件的槽位默认关闭密码校验），直至出现 `=>` 提示符。
+3. **擦除异常槽位并重启**（只擦除出问题的那个槽位，**不要两个都擦**）：
+   - 若 **Slot 1（B 槽）** 启动异常，回退到 Slot 0（A 槽）：
+     ```sh
+     mtd erase.spread spi-nand0 0x3500000 0x2d00000
+     reset
+     ```
+   - 若 **Slot 0（A 槽）** 启动异常，回退到 Slot 1（B 槽）：
+     ```sh
+     mtd erase.spread spi-nand0 0x800000 0x2d00000
+     reset
+     ```
+> ⚠️ **严禁**在 U-Boot 中擦写 `0x0`（`bootloader`）、`0x100000`（`tags`，含 SN/MAC）、`0x200000`（`wifi`，含无线校准）分区！
+
 ## 从源码复现编译
 
 ```bash
