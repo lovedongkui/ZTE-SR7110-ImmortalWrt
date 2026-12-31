@@ -64,11 +64,11 @@
   - `SGMII`（1G/100M）模式下改为上游验证的 AN-disabled 路径（移除 `AN_INTR_EN`、`MAC_AUTO_SW` 与 `BMCR_ANENABLE`）。
 - **补充 `240-phy-zx279133-serdes.patch` PLL 告警放行**：当 `pon_serdes` PLL 状态位未及时置位时记录 `status` 并放行（跳过易超时的 `CDR` 校验），避免冷启动或空载时 `wan` SerDes 报错退出。
 - **清理 DTS 过时注释**：修正 `zx279133-sr7110.dts` 头部描述与实际 `XMAC1 (wan)` / `XMAC0 (lan1)` 映射一致。
-- **说明**：上述修复针对公版固件重编并推送；硬件批次若采用不同 2.5G PHY 型号或 MDIO 地址仍需按实际 `dmesg` 调整 DTS。
+- **说明**：上述修复已针对仓库标准固件重编并推送；硬件批次若采用不同 2.5G PHY 型号或 MDIO 地址仍需按实际 `dmesg` 调整 DTS。
 
 ---
 
-## 三、最终公版固件信息
+## 三、最终固件信息
 
 - 文件：`firmware/sr7110-immortalwrt-25.12-sysupgrade.bin`
 - SHA-256：`b2497f7ef29a3de5995ced17753aba0a4848657fcfd48bb1f010fdc769de3988`

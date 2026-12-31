@@ -38,7 +38,7 @@
   - `target/linux/zte/mkfw/sr7110-mkfw.py`：SR7110 双槽固件打包与 U-Boot 内存窗口补丁脚本
   - `Dockerfile.zwrt`：Ubuntu 24.04 编译环境镜像定义
 - `tools/`：
-  - `config_sr7110_telnet_clean.bin`：已彻底脱敏的通用开启 Telnet 配置包（导入后 Web 后台 `admin/admin`，Telnet `root` / `abc123!@#`）
+  - `config_sr7110_telnet_clean.bin`：通用开启 Telnet 配置包（导入后 Web 后台 `admin/admin`，Telnet `root` / `abc123!@#`）
   - `zte-fwslot-sr7110`：静态编译的原厂系统兼容刷机工具（用于原厂 Telnet 首次刷入备用槽位）
   - `uart.py`：零依赖 Python 串口终端脚本（TTL 救砖用，115200 8N1）
 
@@ -68,6 +68,11 @@ reboot
 sysupgrade /tmp/sr7110-immortalwrt-25.12-sysupgrade.bin
 ```
 
+> ⚠️ **双槽防呆必读（非常重要）**：
+> - `zte-fwslot write` 与 `sysupgrade` **每次都会覆盖另一个槽位**！如果你从原厂首次刷入 ImmortalWrt 后，**再次连续刷入第二遍固件，原厂备份槽位就会被彻底覆盖**，双槽内将不再有原厂系统。
+> - 每次升级前先执行 `zte-fwslot info` 看清两个槽位分别是什么版本；**新槽位未经充分验证稳定前，切勿再次执行第二次刷写**。
+> - 遇到小问题（如某个网口协商异常）请先换网口/查日志，不要盲目反复刷写双槽。
+
 ### 3. 旁路由用户注意
 如内网接有旁路由（单臂非对称路由），建议在 **网络 → 防火墙** 中关闭「软件流量分载」与「硬件流量分载」（`flow_offloading=0`、`flow_offloading_hw=0`），避免 NPU 硬件流卸载导致非对称回包被丢弃。
 
@@ -82,18 +87,25 @@ SR7110 支持双系统槽位（Slot 0 `0x800000` / Slot 1 `0x3500000`，每槽�
    ```
    （Windows 用户可将 `/dev/ttyUSB0` 替换为对应 `COM` 口，或使用 PuTTY / MobaXterm。）
 2. **进入 U-Boot 命令行**：给路由器重新上电，在串口看到 `*** Press 1 means entering boot mode ***` 提示时立即按 `1` 进入 Boot Mode（若提示输入密码，请输入你本机原厂对应的 Boot Mode 密码；已刷入本仓库编译固件的槽位默认关闭密码校验），直至出现 `=>` 提示符。
-3. **擦除异常槽位并重启**（只擦除出问题的那个槽位，**不要两个都擦**）：
-   - 若 **Slot 1（B 槽）** 启动异常，回退到 Slot 0（A 槽）：
+3. **擦除异常槽位并重启**（**务必确认另一槽位完好，只擦出问题的那个槽位**）：
+   - 如果不确定上一轮启动的是哪个槽，先输入 `reset` 让它跑一轮重启（不要按 `1`），看清日志里的启动地址（`0x800000` = Slot 0，`0x3500000` = Slot 1）后再按 `1` 进来操作。
+   - 若 **Slot 1（B 槽）** 启动异常，且确认 Slot 0（A 槽）完好：
      ```sh
      mtd erase.spread spi-nand0 0x3500000 0x2d00000
      reset
      ```
-   - 若 **Slot 0（A 槽）** 启动异常，回退到 Slot 1（B 槽）：
+   - 若 **Slot 0（A 槽）** 启动异常，且确认 Slot 1（B 槽）完好：
      ```sh
      mtd erase.spread spi-nand0 0x800000 0x2d00000
      reset
      ```
-> ⚠️ **严禁**在 U-Boot 中擦写 `0x0`（`bootloader`）、`0x100000`（`tags`，含 SN/MAC）、`0x200000`（`wifi`，含无线校准）分区！
+   - （ZTE U-Boot 命令行可能不支持 `&&` 串联，请**分两行输入**。）
+
+> 🛑 **救砖防呆红线（血泪教训）**：
+> - **绝对不要盲擦两个槽位！** 如果擦完一个槽位重启后依然无法进入系统，**立刻停手**，拍下完整串口日志求助，切勿继续擦第二个槽位。
+> - 如果此前已经**连续刷写过两次**导致双槽均非原厂、或串口已出现整槽 `block @0x800000 ... @0x34e0000 is bad block` 后接 `CAN NOT FIND VALID VERSION!!!`，说明双槽内已无有效引导/固件，**TTL 串口已无法软救**，只能拆下 SPI-NAND 闪存用编程器烧录原厂备份恢复。
+> - **切勿**在 U-Boot 中盲目执行来路不明的 `nand erase` / `nand write` 命令（尤其是未经确认的偏移或 AI 自动生成的命令），错误的擦写参数会破坏 OOB / ECC 导致整槽被识别为坏块。
+> - **严禁**在 U-Boot 中擦写 `0x0`（`bootloader`）、`0x100000`（`tags`，含 SN/MAC）、`0x200000`（`wifi`，含无线校准）分区！
 
 ## 从源码复现编译
 
